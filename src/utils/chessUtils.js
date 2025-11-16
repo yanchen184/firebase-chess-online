@@ -140,6 +140,9 @@ export const calculatePieceMoves = (board, position, piece, lastMove = null, for
     case 'king':
       moves.push(...calculateKingMoves(board, row, col, piece.color, forAttackCheck));
       break;
+    default:
+      console.error(`Unknown piece type: ${piece.type}`);
+      break;
   }
 
   return moves;
@@ -183,7 +186,7 @@ const calculatePawnMoves = (board, row, col, color, lastMove = null, forAttackCh
           const enPassantRow = color === 'white' ? 3 : 4;
           if (row === enPassantRow) {
             const lastMovePiece = getPieceAtPosition(board, lastMove.to);
-            const [lastFromRow, lastFromCol] = positionToIndices(lastMove.from);
+            const [lastFromRow] = positionToIndices(lastMove.from);
             const [lastToRow, lastToCol] = positionToIndices(lastMove.to);
             
             if (lastMovePiece && 

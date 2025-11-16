@@ -14,7 +14,6 @@ import {
   isThreefoldRepetition 
 } from './draw';
 import { getPieceAtPosition, setPieceAtPosition } from '../board';
-import { positionToIndices } from '../utils';
 
 /**
  * Applies a move and handles special moves (castling, en passant, promotion).

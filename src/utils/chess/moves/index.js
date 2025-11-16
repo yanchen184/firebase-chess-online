@@ -42,6 +42,9 @@ export const calculatePieceMoves = (board, position, piece, lastMove = null, for
     case 'king':
       moves.push(...calculateKingMoves(board, row, col, piece.color, forAttackCheck));
       break;
+    default:
+      console.error(`Unknown piece type: ${piece.type}`);
+      break;
   }
 
   return moves;

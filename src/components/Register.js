@@ -20,7 +20,7 @@ const Register = () => {
   // Redirect if already logged in
   useEffect(() => {
     if (currentUser) {
-      navigate('/');
+      navigate('/', { replace: true });
     }
   }, [currentUser, navigate]);
 
@@ -54,7 +54,7 @@ const Register = () => {
       setError('');
       setLoading(true);
       await register(email, password, username);
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (error) {
       // Error is handled by the auth context
     } finally {

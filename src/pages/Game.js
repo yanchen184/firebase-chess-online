@@ -6,10 +6,9 @@ import { useAuth } from '../hooks/useAuth';
 import ChessBoard from '../components/ChessBoard';
 import GameChat from '../components/GameChat';
 import SpectatorsList from '../components/SpectatorsList';
-import { 
+import {
   checkGameOutcome,
-  isInCheck,
-  positionToIndices,
+  isInCheck
 } from '../utils/chess';
 import { 
   makeChessMove,
@@ -89,20 +88,7 @@ const Game = () => {
         playerId: currentUser.uid,
         ...moveInfo
       };
-      
-      // Get the last move position
-      const lastPosition = boardPositions.length > 0 
-        ? boardPositions[boardPositions.length - 1] 
-        : { board: game.board, enPassantTarget: null };
-      
-      // Create a new position object
-      const newPosition = {
-        board: newBoard,
-        enPassantTarget: piece.type === 'pawn' && Math.abs(positionToIndices(from)[0] - positionToIndices(to)[0]) === 2 
-          ? to 
-          : null
-      };
-      
+
       // Check for game outcome
       const nextTurn = game.currentTurn === 'white' ? 'black' : 'white';
       const outcome = checkGameOutcome(
@@ -320,8 +306,7 @@ const Game = () => {
   const isWhitePlayer = currentUser && game.whitePlayer.uid === currentUser.uid;
   const isBlackPlayer = currentUser && game.blackPlayer.uid === currentUser.uid;
   const isPlayer = isWhitePlayer || isBlackPlayer;
-  const isSpectator = currentUser && !isPlayer;
-  
+
   // Check if there's a draw offer and if it's to the current player
   const hasDrawOffer = game.drawOfferBy && (
     (isWhitePlayer && game.drawOfferBy === 'black') ||

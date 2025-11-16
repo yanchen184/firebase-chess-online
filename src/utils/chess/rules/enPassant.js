@@ -31,7 +31,7 @@ export const getEnPassantMoves = (board, position, lastMove) => {
   
   // Check if the last move was a two-square pawn move by the opponent
   const lastMovePiece = getPieceAtPosition(board, lastMove.to);
-  const [lastFromRow, lastFromCol] = positionToIndices(lastMove.from);
+  const [lastFromRow] = positionToIndices(lastMove.from);
   const [lastToRow, lastToCol] = positionToIndices(lastMove.to);
   
   if (lastMovePiece && 
@@ -64,10 +64,10 @@ export const isEnPassantMove = (board, from, to, lastMove) => {
   const piece = getPieceAtPosition(board, from);
   
   if (!piece || piece.type !== 'pawn') return false;
-  
-  const [fromRow, fromCol] = positionToIndices(from);
-  const [toRow, toCol] = positionToIndices(to);
-  
+
+  const [, fromCol] = positionToIndices(from);
+  const [, toCol] = positionToIndices(to);
+
   // Pawn moves diagonally
   if (Math.abs(fromCol - toCol) === 1) {
     // Check if the target square is empty (not a regular capture)
@@ -91,10 +91,10 @@ export const applyEnPassant = (board, from, to, lastMove) => {
   const piece = getPieceAtPosition(board, from);
   
   if (!piece) return board;
-  
-  const [fromRow, fromCol] = positionToIndices(from);
-  const [toRow, toCol] = positionToIndices(to);
-  
+
+  const [fromRow] = positionToIndices(from);
+  const [, toCol] = positionToIndices(to);
+
   // Remove the captured pawn
   const capturedPos = indicesToPosition(fromRow, toCol);
   

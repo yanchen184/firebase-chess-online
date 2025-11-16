@@ -20,8 +20,6 @@ const GameChat = ({ gameId, game }) => {
   
   const isWhitePlayer = currentUser && game.whitePlayer.uid === currentUser.uid;
   const isBlackPlayer = currentUser && game.blackPlayer.uid === currentUser.uid;
-  const isPlayer = isWhitePlayer || isBlackPlayer;
-  const isSpectator = currentUser && !isPlayer;
   const playerStatus = isWhitePlayer ? 'white' : isBlackPlayer ? 'black' : 'spectator';
   
   // Fetch messages from Firestore

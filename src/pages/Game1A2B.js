@@ -5,11 +5,9 @@ import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import GameChat from '../components/GameChat';
 import SpectatorsList from '../components/SpectatorsList';
-import { 
-  isValidGuess, 
-  formatGuessResult, 
-  generateHint, 
-  calculateScore 
+import {
+  isValidGuess,
+  generateHint
 } from '../utils/1a2b';
 import { make1A2BGuess } from '../services/GameService';
 import '../styles/Game1A2B.css';
@@ -169,11 +167,9 @@ const Game1A2B = () => {
   // Determine current player status
   const isPlayer1 = currentUser && game.player1.uid === currentUser.uid;
   const isPlayer2 = currentUser && game.player2.uid === currentUser.uid;
-  const isPlayer = isPlayer1 || isPlayer2;
   const isCreator = isPlayer1;
   const isGuesser = isPlayer2;
-  const isSpectator = currentUser && !isPlayer;
-  const isCurrentPlayerTurn = 
+  const isCurrentPlayerTurn =
     (isPlayer1 && game.currentTurn === 'player1') ||
     (isPlayer2 && game.currentTurn === 'player2');
   

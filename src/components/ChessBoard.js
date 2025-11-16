@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  getPieceSymbol, 
-  isPlayerTurn, 
+import {
+  getPieceSymbol,
+  isPlayerTurn,
   getPlayerColor,
   getPieceAtPosition,
-  isValidSquare,
-  positionToIndices,
   indicesToPosition,
   calculatePieceMoves,
   applyMove,

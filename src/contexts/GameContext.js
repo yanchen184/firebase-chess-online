@@ -371,7 +371,6 @@ export const GameProvider = ({ children }) => {
 
       // Check if user is the recipient of the draw offer
       const isWhitePlayer = gameData.whitePlayer.uid === currentUser.uid;
-      const isBlackPlayer = gameData.blackPlayer.uid === currentUser.uid;
       const playerColor = isWhitePlayer ? 'white' : 'black';
 
       if (gameData.drawOffer.to !== playerColor) {

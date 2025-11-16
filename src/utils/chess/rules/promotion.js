@@ -13,8 +13,8 @@ import { getPieceAtPosition, setPieceAtPosition } from '../board';
  */
 export const canPromote = (position, piece) => {
   if (!piece || piece.type !== 'pawn') return false;
-  
-  const [row, _] = positionToIndices(position);
+
+  const [row] = positionToIndices(position);
   const color = piece.color;
   
   // Promotion happens on the last rank (0 for white, 7 for black)
@@ -30,9 +30,8 @@ export const canPromote = (position, piece) => {
  */
 export const isPromotionMove = (from, to, piece) => {
   if (!piece || piece.type !== 'pawn') return false;
-  
-  const [_, fromCol] = positionToIndices(from);
-  const [toRow, toCol] = positionToIndices(to);
+
+  const [toRow] = positionToIndices(to);
   const color = piece.color;
   
   // Check if pawn reaches the last rank

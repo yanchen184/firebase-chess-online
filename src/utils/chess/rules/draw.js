@@ -98,9 +98,9 @@ export const countMovesWithoutProgress = (moveHistory) => {
   
   for (let i = moveHistory.length - 1; i >= 0; i--) {
     const move = moveHistory[i];
-    
+
     // Break the count if a pawn moved or a piece was captured
-    if (move.piece && move.piece.type === 'pawn' || move.capturedPiece) {
+    if ((move.piece && move.piece.type === 'pawn') || move.capturedPiece) {
       break;
     }
     

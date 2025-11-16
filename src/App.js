@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { auth, db } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
@@ -24,30 +24,34 @@ import './App.css';
 
 const App = () => {
   const [loading, setLoading] = useState(true);
-  
+
   useEffect(() => {
+    // Display version number in console
+    console.log('%c🎮 Chess Game v1.0.8', 'color: #4CAF50; font-size: 16px; font-weight: bold');
+
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       // Do any additional setup after authentication
       setLoading(false);
     });
-    
+
     return () => unsubscribe();
   }, []);
   
   // Redirect to correct game page based on game type
-  const GameTypeRouter = ({ gameId }) => {
+  const GameTypeRouter = () => {
+    const { gameId } = useParams();
     const [redirect, setRedirect] = useState(null);
     const [loading, setLoading] = useState(true);
-    
+
     useEffect(() => {
       const checkGameType = async () => {
         try {
           const gameDoc = await getDoc(doc(db, 'games', gameId));
-          
+
           if (gameDoc.exists()) {
             const gameData = gameDoc.data();
             const gameType = gameData.gameType || 'chess';
-            
+
             if (gameType === '1a2b') {
               setRedirect(`/1a2b/${gameId}`);
             } else {
@@ -63,15 +67,15 @@ const App = () => {
           setLoading(false);
         }
       };
-      
+
       checkGameType();
     }, [gameId]);
-    
+
     if (loading) {
       return <div>Loading...</div>;
     }
-    
-    return <Navigate to={redirect} />;
+
+    return <Navigate to={redirect} replace />;
   };
   
   if (loading) {
