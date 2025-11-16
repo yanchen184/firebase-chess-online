@@ -11,12 +11,12 @@ const Navbar = () => {
   const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
   // 硬編碼版本號，在構建時會被更新
-  const version = '1.0.7';
+  const version = '1.0.8';
 
   const handleLogout = async () => {
     try {
       await logout();
-      navigate('/login');
+      navigate('/login', { replace: true });
     } catch (error) {
       console.error('Error logging out:', error);
     }

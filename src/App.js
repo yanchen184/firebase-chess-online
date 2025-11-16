@@ -75,6 +75,10 @@ const App = () => {
       return <div>Loading...</div>;
     }
 
+    if (!redirect) {
+      return <Navigate to="/games" replace />;
+    }
+
     return <Navigate to={redirect} replace />;
   };
   
