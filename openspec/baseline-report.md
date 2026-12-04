@@ -1,8 +1,10 @@
 # 西洋棋現況基線
 
-程式基準 `9b38bd3`，驗證日期 2026-12-05。產品程式碼沒有修改。
+本專案程式基準 `9b38bd3`，驗證日期 2026-12-05。產品程式碼沒有修改。
 
 **查過的位置都沒有可用的線上版；目前程式啟動後是空白頁。排除入口問題後，兩人對局可以玩到將死。**
+
+**三個 repo 中，建議以本專案 `firebase-chess-online` 為主版本，理由見「版本比較」。**
 
 ## 來源與部署
 
@@ -16,15 +18,28 @@
 
 `html.yanchen.app/chess/`、`html.yanchen.app/firebase-chess-online/` 是 404，`chess.yanchen.app` 連不上。是否另有未列出的部署位置，無法確認。
 
-## 規則與版本差異
+## 版本比較
 
-| Repo | 內容 | 線上狀態 |
-|---|---|---|
-| `firebase-chess-online`（本專案） | 線上雙人、聊天、觀戰，另含 1A2B | 404 |
-| `react-chess-game` | React + TypeScript，雙人與 AI | 404 |
-| `chess-game` | HTML/JS，雙人與 AI | 404，沒有部署紀錄 |
+| 項目 | `firebase-chess-online`（本專案） | `react-chess-game` | `chess-game` |
+|---|---|---|---|
+| 版本 | 1.0.8，`9b38bd3`，2025-11-16 部署 | 1.1.0，`9a4d618`，2025-04-15 | 沒有 commit，已封存 |
+| 功能 | 線上雙人、聊天、觀戰，另含 1A2B | 單機雙人、三種難度的電腦對手 | 沒有程式碼 |
+| 原版建置 | ✅ 成功，但畫面空白 | ❌ 失敗 | 不適用 |
+| 排除啟動或建置問題後 | 兩人可玩到將死 | 可玩到愚人將死，但被將軍後無法解將 | 不適用 |
+| 目前線上來源 | 無，網址 404 | 無，網址 404 | 無，網址 404，沒有部署紀錄 |
+| 最後成功的部署紀錄 | 2025-11-16，`gh-pages` `39a6b35` | 2025-04-11，`gh-pages` `53a0cc1`；內容是原始碼，首頁是空檔 | 無 |
 
-另外兩個 repo 只核對來源與部署，沒有測規則。哪一個是尊上要保留的正式版，無法確認。
+`chess-game` 的 GitHub 描述寫雙人與 AI，但 repo 是空的。`react-chess-game` 的 `main` 共 56 個 commit，每一個的 `tsconfig.json` 都不是合法 JSON。
+
+**推薦 `firebase-chess-online`**：
+
+- 只有它的原版能建置，而且排除入口問題後能玩到將死。
+- 它有線上對戰，也有 56 條自動測試；另一個版本沒有測試檔。
+- 它最近一次更新較新。
+
+它仍要先修啟動與建局入口。`react-chess-game` 保留，日後可參考電腦對手；`chess-game` 維持封存。
+
+已比對 230 個 repo（擁有、協作、組織）預設分支的檔名，沒有找到其他西洋棋程式。本機另外兩份 `firebase-chess-online` 都停在 `9b38bd3`，不是獨立版本。
 
 本專案內也有兩套西洋棋程式；對局頁使用 `GameService`，舊的 `GameContext` 與 `chessUtils` 特殊走法未完成。
 
@@ -39,8 +54,10 @@
 
 | 檢查 | 結果 |
 |---|---|
-| OpenSpec 嚴格驗證 | ✅ 4 份通過 |
+| OpenSpec 嚴格驗證 | ✅ 5 份通過 |
 | 自動測試 | ✅ 56 條通過，其中 21 條重現缺口 |
+| `react-chess-game` 原版規則 | ✅ 4 項正確；❌ 5 項規則缺口、4 項建置缺口 |
+| `react-chess-game` 修好建置後的畫面 | ✅ 4 項正確；❌ 6 項缺口 |
 | `CI=true npm run build` | ✅ 建置成功；❌ 產物在瀏覽器是空白頁 |
 | `npm ci` | ❌ 鎖檔的 TypeScript 版本衝突；加 `--legacy-peer-deps` 可安裝 |
 | `npm audit --omit=dev` | ❌ 81 個弱點（5 嚴重、42 高、23 中、11 低），含建置工具 `react-scripts` 的依賴 |
@@ -67,11 +84,23 @@ CI=true npm run build
 npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 ```
 
+重測 `react-chess-game`，需要 Python Playwright 與 Chrome。先把 `WORK` 設成 repo 外的空資料夾：
+
+```bash
+V="$PWD/openspec/verify/react-chess-game"
+gh repo clone yanchen184/react-chess-game "$WORK/source"
+node "$V/rules.js" "$WORK/source"
+node "$V/repair.js" "$WORK/source" "$WORK/repaired"
+(cd "$WORK/repaired" && npm install --no-audit --no-fund && PUBLIC_URL=. CI=false npm run build)
+PYTHONUTF8=1 python "$V/play.py" "$WORK/repaired/build" "$WORK/shots"
+```
+
 ## 安全操作
 
 - 測試使用記憶體內的假 Firestore 與假登入，不連 Firebase。
 - `npm start` 會連正式 Firebase；登入、建局與走棋都會寫入正式資料。
 - `npm run deploy` 與推送到 `main` 都會發佈網站。
+- `react-chess-game` 推送到 `main` 也會觸發發佈；重測只讀取 repo，修復只在副本進行。
 
 本次未附資料庫截圖，原因：沒有連線或寫入正式資料庫。
 
@@ -91,10 +120,10 @@ npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 
 - 正式 Firebase 的登入、權限規則、索引與既有資料。
 - 兩台裝置連真實 Firestore 的同步、斷線與同時寫入。
+- 其他 repo 的非預設分支與檔案內容；`yanchen184/skills-repo` 回 Not Found，沒有比對。
 - 手機版面與不同瀏覽器。
 - 各份 spec 列為「讀碼得出、未實測」的項目。
 
 ## 待決
 
-1. 三個西洋棋 repo 以哪一個為正式版。
-2. 是否修復並重新上線；修好前合併到 `main` 仍會觸發發佈。
+是否修復 `firebase-chess-online` 並重新上線；修好前合併到 `main` 仍會觸發發佈。
