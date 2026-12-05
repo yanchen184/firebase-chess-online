@@ -2,7 +2,7 @@
 
 ## Purpose
 
-規定兩位玩家透過 Firestore 對戰的流程。測試直接開啟對局頁，略過無法使用的入口（見 delivery）。程式基準為 `9b38bd3`。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
+規定兩位玩家透過 Firestore 對戰的流程。程式基準為分支 `yanchen184/fix-chess-online-match`（自 `a2a8a50`）。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
 
 ## Requirements
 
@@ -12,7 +12,7 @@
 
 #### Scenario: 建局與加入（MATCH-01）
 
-- **WHEN** 建局後第二人加入
+- **WHEN** 建局後受邀者加入
 - **THEN** 對局開始並由白方先走；第三人加入被拒
 
 #### Scenario: 輪流走棋（MATCH-02）
@@ -27,7 +27,7 @@
 
 ### Requirement: 結束對局
 
-系統 SHALL 在將死、同意和棋或投降時結束對局。
+系統 SHALL 在將死、同意和棋、投降或 50 步規則成立時結束對局。
 
 #### Scenario: 將死（MATCH-03）
 
@@ -44,9 +44,24 @@
 - **WHEN** 一方投降
 - **THEN** 對手獲勝
 
+#### Scenario: 投降訊息（MATCH-17）
+
+- **WHEN** 一方投降
+- **THEN** 聊天室系統訊息為「<投降方> 投降了」
+
+#### Scenario: 50 步和棋（MATCH-16）
+
+- **WHEN** 第 100 個沒有吃子或動兵的半步走完
+- **THEN** 該步即判和
+
+#### Scenario: 提和後繼續走棋（MATCH-12）
+
+- **WHEN** 提和後有人走棋
+- **THEN** 提議清除，提議者仍可投降
+
 ### Requirement: 聊天與觀戰
 
-系統 SHALL 同步聊天，並把非玩家列為觀眾。
+系統 SHALL 同步聊天，把非玩家列為觀眾，並在觀眾離開時移除紀錄。
 
 #### Scenario: 聊天（MATCH-07）
 
@@ -55,60 +70,50 @@
 
 #### Scenario: 觀戰（MATCH-08）
 
-- **WHEN** 非玩家開啟對局
-- **THEN** 列為觀眾且不能走棋
+- **WHEN** 非玩家開啟對局後離開
+- **THEN** 開啟期間列為觀眾且不能走棋，離開後觀眾紀錄移除
 
-### Requirement: 缺口：畫面與紀錄
-
-目前系統 SHALL 在下列情況顯示錯誤或遺漏資訊。
-
-#### Scenario: 觀戰者頁面崩潰（MATCH-G1）
+#### Scenario: 觀戰中有人走棋（MATCH-09）
 
 - **WHEN** 觀戰期間有人走棋
-- **THEN** 觀戰者頁面崩潰，觀眾紀錄仍為 active
+- **THEN** 觀戰者看到新局面
 
-#### Scenario: 棋步紀錄空白（MATCH-G2）
+### Requirement: 棋譜與錯誤顯示
 
-- **WHEN** 走棋後查看「着法記錄」
-- **THEN** 清單是空的；將死的棋步以 `+` 結尾
+系統 SHALL 記錄代數記譜，並在寫入失敗時保留棋盤、不送出走棋訊息。
 
-#### Scenario: 投降訊息空白（MATCH-G3）
+#### Scenario: 着法記錄（MATCH-10）
 
-- **WHEN** 一方投降
-- **THEN** 聊天室的系統訊息沒有文字
+- **WHEN** 走 f3、e5、g4、Qh4
+- **THEN** 對局文件的 notation 為 `f3, e5, g4, Qh4#`，「着法記錄」顯示同樣內容
 
-#### Scenario: 棋步寫入失敗（MATCH-G4）
+#### Scenario: 寫入失敗（MATCH-11）
 
 - **WHEN** 棋步寫入失敗
-- **THEN** 聊天室仍顯示已走棋，整頁換成錯誤訊息
+- **THEN** 顯示「無法更新遊戲」，棋盤仍在，聊天室沒有走棋訊息
 
-#### Scenario: 提和未清除（MATCH-G5）
+### Requirement: 服務層把關
 
-- **WHEN** 提和後雙方繼續走棋
-- **THEN** 提議仍在，提議者不能投降
+系統 SHALL 在服務層以 transaction 驗證棋步與加入者。
 
-### Requirement: 缺口：服務層沒有把關
+#### Scenario: 不合法棋步（MATCH-13）
 
-目前系統 SHALL 在服務層接受不應允許的操作。
+- **WHEN** 直接呼叫服務送出非輪次、不合法或非玩家的棋步
+- **THEN** 拒絕，沒有寫入棋步
 
-#### Scenario: 任意走棋（MATCH-G6）
+#### Scenario: 加入限制（MATCH-14）
 
-- **WHEN** 直接呼叫服務送出非輪次或不合法的棋步
-- **THEN** 寫入成功
+- **WHEN** 未受邀者或建局者加入
+- **THEN** 拒絕；受邀者 email 大小寫不同仍可加入
 
-#### Scenario: 任意加入（MATCH-G7）
+#### Scenario: 建局檢查（MATCH-15）
 
-- **WHEN** 未受邀者或建局者自己加入
-- **THEN** 加入成功
+- **WHEN** 邀請自己或 email 格式錯誤
+- **THEN** 拒絕建局
 
 ### Requirement: 缺口：長對局
 
-目前系統 SHALL 晚一步判定 50 步和棋，並把每步的棋盤存進同一份文件。
-
-#### Scenario: 50 步晚判（MATCH-G8）
-
-- **WHEN** 第 100 個沒有吃子或動兵的半步走完
-- **THEN** 不判和，第 101 步才判
+目前系統 SHALL 把每步的棋盤存進同一份文件。
 
 #### Scenario: 文件持續變大（MATCH-G9）
 
@@ -117,31 +122,32 @@
 
 ## Evidence and limits
 
-測試檔：`src/__tests__/onlineMatch.test.js`。
+測試檔：`src/__tests__/onlineMatch.test.js`。MATCH-01、02、03 與重新整理後重連另由 `e2e/two_player_match.py` 在 emulator 以兩個瀏覽器實測。
 
 | 編號 | 條件 | 狀態 |
 |---|---|---|
 | MATCH-01 | 建局與加入 | 通過 |
 | MATCH-02 | 輪流走棋 | 通過 |
-| MATCH-04 | 選擇升變 | 通過 |
 | MATCH-03 | 將死 | 通過 |
+| MATCH-04 | 選擇升變 | 通過 |
 | MATCH-05 | 和棋 | 通過 |
 | MATCH-06 | 投降 | 通過 |
 | MATCH-07 | 聊天 | 通過 |
 | MATCH-08 | 觀戰 | 通過 |
-| MATCH-G1 | 觀戰者頁面崩潰 | 缺口已重現 |
-| MATCH-G2 | 棋步紀錄空白 | 缺口已重現 |
-| MATCH-G3 | 投降訊息空白 | 缺口已重現 |
-| MATCH-G4 | 棋步寫入失敗 | 缺口已重現 |
-| MATCH-G5 | 提和未清除 | 缺口已重現 |
-| MATCH-G6 | 任意走棋 | 缺口已重現 |
-| MATCH-G7 | 任意加入 | 缺口已重現 |
-| MATCH-G8 | 50 步晚判 | 缺口已重現 |
+| MATCH-09 | 觀戰中有人走棋 | 通過 |
+| MATCH-10 | 着法記錄 | 通過 |
+| MATCH-11 | 寫入失敗 | 通過 |
+| MATCH-12 | 提和後繼續走棋 | 通過 |
+| MATCH-13 | 不合法棋步 | 通過 |
+| MATCH-14 | 加入限制 | 通過 |
+| MATCH-15 | 建局檢查 | 通過 |
+| MATCH-16 | 50 步和棋 | 通過 |
+| MATCH-17 | 投降訊息 | 通過 |
 | MATCH-G9 | 文件持續變大 | 缺口已重現 |
 
-讀碼得出、未實測：
+讀碼或 E2E 觀察得出、未寫成測試：
 
-- 走棋不是 transaction，同時寫入可能互相覆蓋。
-- 接受與拒絕和棋的系統訊息沒有對應文字。
-- 觀戰者每次收到對局更新都會再開一個心跳計時器。
+- 受邀者加入前打開對局，會被列為觀眾。
+- 手機尺寸下，「聊天」浮動按鈕蓋住棋盤右下角附近的格子。
 - 升變視窗沒有取消。
+- 走棋規則沿用 chess-rules，其缺口（RULE-G1 至 G4）同樣影響線上對局。

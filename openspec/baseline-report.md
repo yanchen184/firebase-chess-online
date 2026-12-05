@@ -1,10 +1,27 @@
 # 西洋棋現況基線
 
-本專案程式基準 `9b38bd3`，驗證日期 2026-12-05。產品程式碼沒有修改。
+基線調查的程式基準為 `9b38bd3`，驗證日期 2026-12-05。2026-12-06 在分支 `yanchen184/fix-chess-online-match` 修復入口、建局、加入與鎖檔，結果見「修復結果」；其餘段落仍是基線當時的紀錄。
 
 **查過的位置都沒有可用的線上版；目前程式啟動後是空白頁。排除入口問題後，兩人對局可以玩到將死。**
 
 **三個 repo 中，建議以本專案 `firebase-chess-online` 為主版本，理由見「版本比較」。**
+
+## 修復結果
+
+分支 `yanchen184/fix-chess-online-match`（自 `a2a8a50`），未合併、未部署。
+
+| 項目 | 結果 |
+|---|---|
+| 入口 | ✅ 依 `src/index.js` 啟動會轉到 `#/login`，子路徑首頁正常（APP-01、APP-02） |
+| 建局與加入 | ✅ 儀表板建局、受邀者加入、未受邀者看不到加入按鈕、登入後回原頁（APP-03 至 APP-06） |
+| 服務層 | ✅ 走棋與加入改用 transaction，在服務層驗證輪次、合法性與受邀者（MATCH-13 至 MATCH-15） |
+| 對局畫面 | ✅ 觀戰崩潰、着法記錄、寫入失敗、提和未清除、投降訊息、50 步晚判已修（MATCH-09 至 MATCH-12、MATCH-16、MATCH-17） |
+| `npm ci` | ✅ 加入 `typescript@^4.9.5` 後，空資料夾只放 `package.json` 與鎖檔可直接安裝 |
+| 本機 emulator | ✅ `REACT_APP_FIREBASE_EMULATOR=true` 改連 `demo-chess-online` emulator；`firestore.rules` 只在 emulator 載入 |
+| 兩人 E2E | ✅ 桌機 1280×900 與 iPhone 13 兩個瀏覽器在 emulator 從註冊下到將死，10 項檢查通過，含重新整理後重連、不合法棋步不寫入、手機無水平捲動 |
+| 資料庫 | ✅ emulator REST 查詢對局文件：`status` completed、`winner` black、`winReason` Checkmate、`notation` `f3, e5, g4, Qh4#`；messages 只有 4 筆 move 與 1 筆 game-result |
+
+仍未修：APP-G5、MATCH-G9、RULE-G1 至 G4、GUESS-G1、GUESS-G2；受邀者加入前會被列為觀眾；手機的「聊天」浮動按鈕蓋住棋盤右下角附近。
 
 ## 來源與部署
 
@@ -54,17 +71,17 @@
 
 | 檢查 | 結果 |
 |---|---|
-| OpenSpec 嚴格驗證 | ✅ 5 份通過 |
-| 自動測試 | ✅ 56 條通過，其中 21 條重現缺口 |
+| OpenSpec 嚴格驗證 | ✅ 5 份通過（2026-12-06 修復後重跑） |
+| 自動測試 | ✅ 基線 56 條通過，其中 21 條重現缺口；修復後 58 條通過，其中 9 條重現缺口 |
 | `react-chess-game` 原版規則 | ✅ 4 項正確；❌ 5 項規則缺口、4 項建置缺口 |
 | `react-chess-game` 修好建置後的畫面 | ✅ 4 項正確；❌ 6 項缺口 |
-| `CI=true npm run build` | ✅ 建置成功；❌ 產物在瀏覽器是空白頁 |
-| `npm ci` | ❌ 鎖檔的 TypeScript 版本衝突；加 `--legacy-peer-deps` 可安裝 |
-| `npm audit --omit=dev` | ❌ 81 個弱點（5 嚴重、42 高、23 中、11 低），含建置工具 `react-scripts` 的依賴 |
+| `CI=true npm run build` | ✅ 建置成功；基線產物在瀏覽器是空白頁，修復後在 emulator 可正常操作 |
+| `npm ci` | 基線 ❌ 鎖檔的 TypeScript 版本衝突；修復後 ✅ |
+| `npm audit --omit=dev` | ❌ 基線 81 個弱點（5 嚴重、42 高、23 中、11 低），含建置工具 `react-scripts` 的依賴；2026-12-06 修復後重跑為 109 個（5 嚴重、41 高、57 中、6 低），與基線的差異未逐項比對 |
 
 名稱含「缺口」的測試斷言目前的錯誤行為；通過代表錯誤仍在，修正後要改寫。
 
-已重現的主要缺口，完整清單在各份 spec：
+基線已重現的主要缺口（1 至 4 已修），目前清單在各份 spec：
 
 1. 網站無法啟動（APP-G1）；排除後，子路徑首頁也是 404（APP-G4）。
 2. 兩個建局入口都無法讓對手加入（APP-G2、APP-G3）。
@@ -78,11 +95,13 @@
 在 Git Bash 執行：
 
 ```bash
-npm ci --legacy-peer-deps --no-audit --no-fund
-CI=true npm test
+npm ci --no-audit --no-fund
+CI=true npm test -- --watchAll=false
 CI=true npm run build
 npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 ```
+
+兩人 E2E 的 emulator 步驟見 README「本機 emulator」。
 
 重測 `react-chess-game`，需要 Python Playwright 與 Chrome。先把 `WORK` 設成 repo 外的空資料夾：
 
@@ -98,11 +117,11 @@ PYTHONUTF8=1 python "$V/play.py" "$WORK/repaired/build" "$WORK/shots"
 ## 安全操作
 
 - 測試使用記憶體內的假 Firestore 與假登入，不連 Firebase。
-- `npm start` 會連正式 Firebase；登入、建局與走棋都會寫入正式資料。
+- `npm start` 會連正式 Firebase；登入、建局與走棋都會寫入正式資料。E2E 改用 `REACT_APP_FIREBASE_EMULATOR=true` 連 emulator。
 - `npm run deploy` 與推送到 `main` 都會發佈網站。
 - `react-chess-game` 推送到 `main` 也會觸發發佈；重測只讀取 repo，修復只在副本進行。
 
-本次未附資料庫截圖，原因：沒有連線或寫入正式資料庫。
+基線未附資料庫截圖，原因：沒有連線或寫入正式資料庫。修復後的 E2E 資料庫截圖取自本機 emulator，不是正式資料庫。
 
 ## 跨遊戲教訓
 
@@ -119,11 +138,11 @@ PYTHONUTF8=1 python "$V/play.py" "$WORK/repaired/build" "$WORK/shots"
 ## 未驗
 
 - 正式 Firebase 的登入、權限規則、索引與既有資料。
-- 兩台裝置連真實 Firestore 的同步、斷線與同時寫入。
+- 兩台裝置連真實 Firestore 的同步、斷線與同時寫入；emulator 只驗過單機兩個瀏覽器與重新整理重連，沒有驗網路中斷。
 - 其他 repo 的非預設分支與檔案內容；`yanchen184/skills-repo` 回 Not Found，沒有比對。
-- 手機版面與不同瀏覽器。
+- Safari、Firefox 與實體手機；手機版面只用 Chrome 模擬 iPhone 13 尺寸。
 - 各份 spec 列為「讀碼得出、未實測」的項目。
 
 ## 待決
 
-是否修復 `firebase-chess-online` 並重新上線；修好前合併到 `main` 仍會觸發發佈。
+是否合併修復分支並重新上線；合併到 `main` 會觸發發佈，`firestore.rules` 也需另外決定是否部署到正式專案。
