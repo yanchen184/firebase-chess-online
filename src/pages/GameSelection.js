@@ -27,7 +27,7 @@ const GameSelection = () => {
     { 
       id: '1a2b', 
       name: '1A2B 猜數字', 
-      description: '猜測對手選擇的4位數字，A表示數字和位置都對，B表示數字對但位置錯。',
+      description: '系統出一個4位不同數字的答案，雙方輪流猜，先猜中的獲勝。A表示數字和位置都對，B表示數字對但位置錯。',
       icon: '🔢'
     }
   ];

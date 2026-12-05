@@ -1,7 +1,8 @@
 /**
  * Game service for handling Firebase operations related to games
  */
-import { db } from '../firebase';
+import { db, functions } from '../firebase';
+import { httpsCallable } from 'firebase/functions';
 import {
   collection,
   doc,
@@ -22,10 +23,11 @@ import {
   applyMove,
   isInCheck,
   checkGameOutcome,
-  positionKey
+  normalizePositionHistory,
+  positionKey,
+  PROMOTION_PIECES
 } from '../utils/chess';
 import { toAlgebraic } from '../utils/chess/notation';
-import { generateNumberFor1A2B } from '../utils/1a2b';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -93,7 +95,6 @@ export const createGame = async (player1, player2, gameType = 'chess') => {
   } else if (gameType === '1a2b') {
     gameData = {
       ...gameData,
-      secretNumber: generateNumberFor1A2B(),
       currentTurn: 'player2',
       guesses: [],
       maxGuesses: 10,
@@ -226,6 +227,9 @@ export const makeChessMove = async (gameId, { from, to, promotionPiece }, player
     if (!piece || piece.color !== color || !isLegalMove(game.board, from, to, piece, game.lastMove)) {
       throw new Error('Illegal move');
     }
+    if (promotionPiece && !PROMOTION_PIECES.includes(promotionPiece)) {
+      throw new Error('Invalid promotion piece');
+    }
 
     const { board, moveInfo } = applyMove(game.board, from, to, game.lastMove, promotionPiece || 'queen');
     const nextTurn = color === 'white' ? 'black' : 'white';
@@ -237,7 +241,7 @@ export const makeChessMove = async (gameId, { from, to, promotionPiece }, player
       timestamp: new Date().toISOString()
     };
     const moves = [...(game.moves || []), move];
-    const boardPositions = [...(game.boardPositions || []), positionKey(board, nextTurn, move)];
+    const boardPositions = [...normalizePositionHistory(game.boardPositions), positionKey(board, nextTurn, move)];
     const outcome = checkGameOutcome(board, nextTurn, move, moves, boardPositions);
     const isCheckmate = outcome?.reason === 'Checkmate';
     const notation = toAlgebraic(move, { isCheck: move.isCheck, isCheckmate });
@@ -263,102 +267,15 @@ export const makeChessMove = async (gameId, { from, to, promotionPiece }, player
 };
 
 /**
- * Make a guess in a 1A2B game
+ * Make a guess in a 1A2B game. Scoring runs in the guess1A2B Cloud Function,
+ * which keeps the secret number out of the game document until the game ends.
  * @param {string} gameId - Game ID
  * @param {string} guess - The 4-digit guess
- * @param {string} playerId - ID of the player making the guess
- * @returns {Promise<Object>} Result of the guess with A and B counts
+ * @returns {Promise<{a: number, b: number, isWin: boolean, isGameOver: boolean, remainingGuesses: number}>}
  */
-export const make1A2BGuess = async (gameId, guess, playerId) => {
-  try {
-    // Get the current game state
-    const gameDoc = await getDoc(doc(db, 'games', gameId));
-    
-    if (!gameDoc.exists()) {
-      throw new Error('Game not found');
-    }
-    
-    const game = gameDoc.data();
-    
-    if (game.gameType !== '1a2b') {
-      throw new Error('Not a 1A2B game');
-    }
-    
-    if (game.status !== 'active') {
-      throw new Error('Game not active');
-    }
-    
-    // Check if it's the player's turn
-    const isPlayer1 = game.player1.uid === playerId;
-    const isPlayer2 = game.player2.uid === playerId;
-    const isPlayersTurn = 
-      (isPlayer1 && game.currentTurn === 'player1') || 
-      (isPlayer2 && game.currentTurn === 'player2');
-    
-    if (!isPlayersTurn) {
-      throw new Error('Not your turn');
-    }
-    
-    // Validate guess format (4 unique digits)
-    if (!/^\d{4}$/.test(guess) || new Set(guess).size !== 4) {
-      throw new Error('Invalid guess. Must be 4 unique digits.');
-    }
-    
-    // Calculate A and B
-    const secretNumber = game.secretNumber;
-    let a = 0; // Correct digit and position
-    let b = 0; // Correct digit but wrong position
-    
-    for (let i = 0; i < 4; i++) {
-      if (guess[i] === secretNumber[i]) {
-        a++;
-      } else if (secretNumber.includes(guess[i])) {
-        b++;
-      }
-    }
-    
-    // Create guess result
-    const guessResult = {
-      guess,
-      a,
-      b,
-      player: isPlayer1 ? 'player1' : 'player2',
-      playerName: isPlayer1 ? game.player1.displayName : game.player2.displayName,
-      timestamp: new Date().toISOString()
-    };
-    
-    // Check for win (4A0B)
-    const isWin = a === 4;
-    const remainingGuesses = game.remainingGuesses - 1;
-    const isGameOver = isWin || remainingGuesses === 0;
-    
-    // Update game state
-    const updates = {
-      guesses: [...(game.guesses || []), guessResult],
-      remainingGuesses,
-      currentTurn: game.currentTurn === 'player1' ? 'player2' : 'player1',
-      updatedAt: serverTimestamp()
-    };
-    
-    if (isGameOver) {
-      updates.status = 'completed';
-      
-      if (isWin) {
-        updates.winner = isPlayer1 ? 'player1' : 'player2';
-        updates.winReason = 'Guessed the number';
-      } else {
-        updates.winner = 'draw';
-        updates.winReason = 'Ran out of guesses';
-      }
-    }
-    
-    await updateDoc(doc(db, 'games', gameId), updates);
-    
-    return { a, b, isWin, isGameOver };
-  } catch (error) {
-    console.error('Error making 1A2B guess:', error);
-    throw error;
-  }
+export const make1A2BGuess = async (gameId, guess) => {
+  const { data } = await httpsCallable(functions, 'guess1A2B')({ gameId, guess });
+  return data;
 };
 
 /**

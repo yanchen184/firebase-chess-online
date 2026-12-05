@@ -16,13 +16,28 @@ service cloud.firestore {
         && resource.data.player1.uid != request.auth.uid
         && request.auth.token.email.lower() == resource.data.invitedEmail
         && request.resource.data.status == 'active'
-        && request.resource.data.player2.uid == request.auth.uid;
+        && request.resource.data.player2.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'player2', 'updatedAt', 'blackPlayer', 'black']);
+    }
+
+    // 1A2B 的答案與計分只由 Cloud Function guess1A2B 寫入。
+    function isValidNumberGuessCreate(game) {
+      return !('secretNumber' in game)
+        && game.status == 'waiting'
+        && game.currentTurn == 'player2'
+        && game.guesses == []
+        && game.maxGuesses == 10
+        && game.remainingGuesses == 10;
     }
 
     match /games/{gameId} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.player1.uid == request.auth.uid;
-      allow update: if isParticipant(resource.data) || isInvitedJoin();
+      allow create: if signedIn()
+        && request.resource.data.player1.uid == request.auth.uid
+        && (request.resource.data.get('gameType', 'chess') != '1a2b' || isValidNumberGuessCreate(request.resource.data));
+      allow update: if isInvitedJoin()
+        || (resource.data.get('gameType', 'chess') != '1a2b' && isParticipant(resource.data));
 
       match /messages/{messageId} {
         allow read: if signedIn();
@@ -33,6 +48,10 @@ service cloud.firestore {
         allow read: if signedIn();
         allow write: if signedIn() && request.auth.uid == userId;
       }
+    }
+
+    match /gameSecrets/{gameId} {
+      allow read, write: if false;
     }
   }
 }

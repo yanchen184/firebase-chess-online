@@ -1,8 +1,8 @@
 import {
   applyMove, canCastle, checkGameOutcome, hasInsufficientMaterial, initialBoardSetup, isFiftyMoveRule, isInCheck,
-  isThreefoldRepetition, positionKey,
+  isThreefoldRepetition, normalizePositionHistory, positionKey,
 } from '../utils/chess';
-import { boardOf, countPositions, fromFen, legalTargets, pieceAt } from '../testSupport/chessPositions';
+import { boardOf, countPositions, fromFen, legalTargets, pieceAt, playFromStart } from '../testSupport/chessPositions';
 
 const pawnMove = (from, to, color) => ({ from, to, piece: { type: 'pawn', color } });
 
@@ -79,10 +79,33 @@ describe('終局', () => {
     expect(isFiftyMoveRule([...quiet.slice(1), { piece: { type: 'pawn' } }])).toBe(false);
   });
 
-  test('RULE-08 同一棋盤紀錄出現三次即判三次重複', () => {
-    const position = { board: initialBoardSetup(), enPassantTarget: null };
-    expect(isThreefoldRepetition([position, position])).toBe(false);
-    expect(isThreefoldRepetition([position, position, position])).toBe(true);
+  test('RULE-08 同一局面鍵出現三次即判三次重複', () => {
+    const key = positionKey(initialBoardSetup(), 'white');
+    expect(isThreefoldRepetition([key, key])).toBe(false);
+    expect(isThreefoldRepetition([key, key, key])).toBe(true);
+  });
+});
+
+describe('舊版局面紀錄', () => {
+  const cycle = [['g1', 'f3'], ['g8', 'f6'], ['f3', 'g1'], ['f6', 'g8']];
+
+  test('RULE-13 舊版 { board, enPassantTarget } 紀錄換算的局面鍵與 positionKey 相同', () => {
+    const played = playFromStart([['e2', 'e4'], ['g8', 'f6'], ['e4', 'e5'], ['d7', 'd5'], ['b1', 'c3'], ['c7', 'c5']]);
+    expect(normalizePositionHistory(played.records)).toEqual(played.keys);
+    expect(played.keys[4]).toMatch(/ white KQkq d6$/);
+    expect(played.keys[6]).toMatch(/ white KQkq -$/);
+  });
+
+  test('RULE-13 舊版紀錄以索引奇偶決定輪到方，起始局面第三次出現時判三次重複', () => {
+    const { records } = playFromStart([...cycle, ...cycle]);
+    expect(isThreefoldRepetition(records.slice(0, 8))).toBe(false);
+    expect(isThreefoldRepetition(records)).toBe(true);
+    expect(isThreefoldRepetition([records[0], records[2], records[4]])).toBe(false);
+  });
+
+  test('RULE-13 舊版紀錄與局面鍵混用時一起計數', () => {
+    const { records, keys } = playFromStart([...cycle, ...cycle]);
+    expect(isThreefoldRepetition([...records.slice(0, 5), ...keys.slice(5)])).toBe(true);
   });
 });
 

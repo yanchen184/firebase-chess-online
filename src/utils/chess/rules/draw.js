@@ -176,21 +176,38 @@ const enPassantSquareOf = (board, turn, lastMove) => {
   return canCapture ? target : '-';
 };
 
-const keyOf = (record) =>
-  typeof record === 'string'
-    ? record
-    : [placementOf(record.board), record.turn || '-', castlingRightsOf(record.board), record.enPassantTarget || '-'].join(' ');
+// Records saved before position keys: { board, enPassantTarget }, where index 0 is the
+// start position and enPassantTarget is the destination square of a two-square pawn push.
+const pawnPushTo = (to, turn) => {
+  if (!to) return null;
+  const [row, col] = positionToIndices(to);
+  const fromRow = turn === 'white' ? row - 2 : row + 2;
+  return { from: indicesToPosition(fromRow, col), to };
+};
+
+const keyOf = (record, index) => {
+  if (typeof record === 'string') return record;
+  const turn = record.turn || (index % 2 === 0 ? 'white' : 'black');
+  return positionKey(record.board, turn, pawnPushTo(record.enPassantTarget, turn));
+};
+
+/**
+ * Converts a stored position history to position keys. Accepts keys from positionKey
+ * and records in the earlier { board, enPassantTarget } format.
+ * @param {Array<string|{board: Array, turn?: string, enPassantTarget?: string|null}>} positionHistory
+ * @returns {string[]} Position keys
+ */
+export const normalizePositionHistory = (positionHistory = []) => positionHistory.map(keyOf);
 
 /**
  * Checks for threefold repetition.
- * @param {Array<string|{board: Array, turn?: string, enPassantTarget?: string}>} positionHistory -
- *   Keys from positionKey, or board records
+ * @param {Array<string|{board: Array, turn?: string, enPassantTarget?: string|null}>} positionHistory -
+ *   Keys from positionKey, or records accepted by normalizePositionHistory
  * @returns {boolean} True if the same position occurred three times
  */
 export const isThreefoldRepetition = (positionHistory) => {
   const counts = new Map();
-  return positionHistory.some((record) => {
-    const key = keyOf(record);
+  return normalizePositionHistory(positionHistory).some((key) => {
     const count = (counts.get(key) || 0) + 1;
     counts.set(key, count);
     return count >= 3;

@@ -5,13 +5,14 @@
 import { isInCheck, isPositionUnderAttack, hasLegalMoves, wouldMoveResultInCheck } from './check';
 import { canCastle, applyCastling, isCastlingMove } from './castling';
 import { getEnPassantMoves, isEnPassantMove, applyEnPassant } from './enPassant';
-import { canPromote, isPromotionMove, applyPromotion } from './promotion';
+import { canPromote, isPromotionMove, applyPromotion, PROMOTION_PIECES } from './promotion';
 import { 
   hasInsufficientMaterial, 
   isStalemate, 
   countMovesWithoutProgress, 
   isFiftyMoveRule, 
   isThreefoldRepetition,
+  normalizePositionHistory,
   positionKey
 } from './draw';
 import { getPieceAtPosition, setPieceAtPosition } from '../board';
@@ -149,6 +150,7 @@ export {
   canPromote,
   isPromotionMove,
   applyPromotion,
+  PROMOTION_PIECES,
   
   // Draw conditions
   hasInsufficientMaterial,
@@ -156,5 +158,6 @@ export {
   countMovesWithoutProgress,
   isFiftyMoveRule,
   isThreefoldRepetition,
+  normalizePositionHistory,
   positionKey
 };

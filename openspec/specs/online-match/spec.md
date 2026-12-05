@@ -135,6 +135,30 @@
 - **WHEN** 每走一步
 - **THEN** `boardPositions` 追加一筆局面鍵（64 格、輪到方、易位權、過路兵格，約 75 bytes）；整份文件每步增加不到 500 bytes（實測 444）
 
+#### Scenario: 舊存檔相容（MATCH-22）
+
+- **WHEN** 對局的 `boardPositions` 是修正前的 `{ board, enPassantTarget }` 物件陣列
+- **THEN** 仍可繼續走棋；寫入時整份紀錄轉成局面鍵，三次重複判定延續舊紀錄計數
+
+### Requirement: 升變
+
+系統 SHALL 讓兵走到底線時升為后、車、象或馬。
+
+#### Scenario: 服務層升變（MATCH-23）
+
+- **WHEN** 兵走到底線沒指定棋子、指定馬、或吃子同時升變
+- **THEN** 沒指定時升為后；吃子並升馬時 `lastMove` 記錄升變棋子與被吃的子；着法記為 `a8=Q`、`bxc8=N`
+
+#### Scenario: 不合法升變（MATCH-24）
+
+- **WHEN** 直接呼叫服務要求升為王、兵或不存在的棋子
+- **THEN** 以 `Invalid promotion piece` 拒絕，棋局不變
+
+#### Scenario: 從畫面升變（MATCH-25）
+
+- **WHEN** 黑方把兵走到第一排
+- **THEN** 顯示「選擇升變棋子」，四個選項第一個是后；選后後着法記為 `b1=Q+`，白方看到新棋子且輪到自己
+
 ## Evidence and limits
 
 測試檔：`src/__tests__/onlineMatch.test.js`。MATCH-01、02、03、20、21 與重新整理後重連另由 `e2e/two_player_match.py` 在 emulator 以兩個瀏覽器實測；MATCH-21 只有 E2E。
@@ -162,9 +186,12 @@
 | MATCH-19 | 三次重複和棋 | 通過 |
 | MATCH-20 | 受邀者加入前 | 通過 |
 | MATCH-21 | 手機版聊天 | 通過（E2E） |
+| MATCH-22 | 舊存檔相容 | 通過 |
+| MATCH-23 | 服務層升變 | 通過 |
+| MATCH-24 | 不合法升變 | 通過 |
+| MATCH-25 | 從畫面升變 | 通過 |
 
 讀碼或 E2E 觀察得出、未寫成測試：
 
 - 升變視窗沒有取消。
 - `moves`、`notation` 等欄位仍隨每步增長，文件沒有上限保護；依每步 444 bytes 推算約兩千多步才接近 1 MiB，未實測。
-- 修正前建立的對局，`boardPositions` 是棋盤物件；新程式仍能讀取，但舊物件與新局面鍵不會比對成同一局面，這類對局的三次重複從修正後的局面開始計算。

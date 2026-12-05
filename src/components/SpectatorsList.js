@@ -55,7 +55,8 @@ const SpectatorsList = ({ gameId, game }) => {
   
   const isPlayer = Boolean(
     currentUser && game &&
-    (game.whitePlayer?.uid === currentUser.uid || game.blackPlayer?.uid === currentUser.uid)
+    [game.whitePlayer, game.blackPlayer, game.player1, game.player2]
+      .some((player) => player?.uid === currentUser.uid)
   );
   const isPendingInvitee = Boolean(
     currentUser && game && game.status === 'waiting' && game.invitedEmail &&

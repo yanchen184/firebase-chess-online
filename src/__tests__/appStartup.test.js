@@ -12,7 +12,8 @@ import { readCollection, readDocument, resetFirestore } from '../testSupport/fak
 
 jest.mock('firebase/firestore', () => require('../testSupport/fakeFirestore'));
 jest.mock('firebase/auth', () => require('../testSupport/fakeAuth'));
-jest.mock('../services/firebase', () => ({ auth: {}, db: {} }));
+jest.mock('firebase/functions', () => require('../testSupport/fakeFunctions'));
+jest.mock('../services/firebase', () => ({ auth: {}, db: {}, functions: {} }));
 
 const openApp = (user, path) => {
   signInAs(user);

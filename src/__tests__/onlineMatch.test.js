@@ -2,13 +2,14 @@ import '@testing-library/jest-dom';
 import { fireEvent, waitFor } from '@testing-library/react';
 import Game from '../pages/Game';
 import { createGame, joinGame, makeChessMove } from '../services/GameService';
-import { boardOf, pieceAt } from '../testSupport/chessPositions';
+import { boardOf, pieceAt, playFromStart } from '../testSupport/chessPositions';
 import { ALICE, BOB, CAROL, clickMove, openGamePage, prepareBrowser, settle, squareOf } from '../testSupport/clients';
 import { failWritesWhen, readCollection, readDocument, resetFirestore, seedDocument } from '../testSupport/fakeFirestore';
 
 jest.mock('firebase/firestore', () => require('../testSupport/fakeFirestore'));
 jest.mock('firebase/auth', () => require('../testSupport/fakeAuth'));
-jest.mock('../services/firebase', () => ({ auth: {}, db: {} }));
+jest.mock('firebase/functions', () => require('../testSupport/fakeFunctions'));
+jest.mock('../services/firebase', () => ({ auth: {}, db: {}, functions: {} }));
 
 const gameOf = (id) => readDocument(`games/${id}`);
 
@@ -253,6 +254,25 @@ describe('局面紀錄與受邀者', () => {
     expect(gameOf(id)).toMatchObject({ status: 'completed', winner: 'draw', winReason: 'Threefold repetition' });
   });
 
+  test('MATCH-22 舊版 boardPositions 存檔可繼續走棋，紀錄轉成局面鍵並延續三次重複判定', async () => {
+    const cycle = [['g1', 'f3'], ['g8', 'f6'], ['f3', 'g1'], ['f6', 'g8']];
+    const legacy = playFromStart([...cycle, ['g1', 'f3'], ['g8', 'f6']]);
+    const id = await startGame({
+      board: legacy.board,
+      moves: legacy.moves,
+      lastMove: legacy.lastMove,
+      boardPositions: legacy.records,
+      currentTurn: 'white',
+    });
+    const white = await openGamePage(ALICE, id, Game);
+    await play(id, white, 'f3', 'g1');
+    expect(gameOf(id).status).toBe('active');
+    expect(gameOf(id).boardPositions).toEqual(playFromStart([...cycle, ...cycle.slice(0, 3)]).keys);
+    await makeChessMove(id, { from: 'f6', to: 'g8' }, BOB.uid);
+    expect(gameOf(id)).toMatchObject({ status: 'completed', winner: 'draw', winReason: 'Threefold repetition' });
+    expect(gameOf(id).boardPositions.every((key) => typeof key === 'string')).toBe(true);
+  });
+
   test('MATCH-20 受邀者加入前開啟對局頁，不列為觀眾並看到受邀身分', async () => {
     const id = await createGame(ALICE, BOB);
     const invitee = await openGamePage(BOB, id, Game);
@@ -262,5 +282,49 @@ describe('局面紀錄與受邀者', () => {
     const stranger = await openGamePage(CAROL, id, Game);
     await waitFor(() => expect(readCollection(`games/${id}/spectators`)).toHaveLength(1));
     expect(stranger.container.querySelector('.black-player')).not.toHaveTextContent('受邀尚未加入');
+  });
+});
+
+describe('升變', () => {
+  const promotionGame = (pieces, changes = {}) => startGame({ board: boardOf(pieces), ...changes });
+
+  test('MATCH-23 服務層升變：沒指定升為后，可指定升為馬，吃子同時升變，着法記成 =Q／=N', async () => {
+    const id = await promotionGame({ e1: 'K', h6: 'k', a7: 'P', b7: 'P', c8: 'r' });
+    const queen = await makeChessMove(id, { from: 'a7', to: 'a8' }, ALICE.uid);
+    expect(queen.notation).toBe('a8=Q');
+    expect(pieceAt(gameOf(id).board, 'a8')).toMatchObject({ type: 'queen', color: 'white' });
+    await makeChessMove(id, { from: 'h6', to: 'h5' }, BOB.uid);
+    const knight = await makeChessMove(id, { from: 'b7', to: 'c8', promotionPiece: 'knight' }, ALICE.uid);
+    expect(knight.notation).toBe('bxc8=N');
+    expect(pieceAt(gameOf(id).board, 'c8')).toMatchObject({ type: 'knight', color: 'white' });
+    expect(pieceAt(gameOf(id).board, 'b7')).toBeNull();
+    expect(gameOf(id).lastMove).toMatchObject({ isPromotion: true, promotionPiece: 'knight', capturedPiece: { type: 'rook' } });
+  });
+
+  test('MATCH-24 服務層拒絕升為王、兵或不存在的棋子，棋局不變', async () => {
+    const id = await promotionGame({ e1: 'K', h6: 'k', a7: 'P' });
+    for (const promotionPiece of ['king', 'pawn', 'dragon']) {
+      await expect(makeChessMove(id, { from: 'a7', to: 'a8', promotionPiece }, ALICE.uid)).rejects.toThrow('Invalid promotion piece');
+    }
+    expect(gameOf(id).moves).toHaveLength(0);
+    expect(pieceAt(gameOf(id).board, 'a7')).toMatchObject({ type: 'pawn', color: 'white' });
+    await makeChessMove(id, { from: 'a7', to: 'a8', promotionPiece: 'rook' }, ALICE.uid);
+    expect(pieceAt(gameOf(id).board, 'a8')).toMatchObject({ type: 'rook', color: 'white' });
+  });
+
+  test('MATCH-25 黑方從畫面升變為后並將軍，白方看到新棋子與輪到自己', async () => {
+    const id = await promotionGame({ a1: 'K', h8: 'k', b2: 'p', h2: 'P' }, { currentTurn: 'black' });
+    const { white, black } = await openBoth(id);
+    clickMove(black, 'b2', 'b1');
+    expect(black.ui.getByText('選擇升變棋子')).toBeInTheDocument();
+    expect(black.container.querySelectorAll('.promotion-option')).toHaveLength(4);
+    fireEvent.click(black.container.querySelectorAll('.promotion-option')[0]);
+    await waitFor(() => expect(gameOf(id).moves).toHaveLength(1));
+    await settle();
+    expect(pieceAt(gameOf(id).board, 'b1')).toMatchObject({ type: 'queen', color: 'black' });
+    expect(gameOf(id).notation).toEqual(['b1=Q+']);
+    expect(squareOf(white.container, 'b1')).toHaveTextContent('♛');
+    expect(white.container.querySelector('.your-turn')).not.toBeNull();
+    expect(black.ui.queryByText('選擇升變棋子')).toBeNull();
   });
 });

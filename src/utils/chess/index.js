@@ -50,6 +50,7 @@ export {
   canPromote,
   isPromotionMove,
   applyPromotion,
+  PROMOTION_PIECES,
   
   // Draw conditions
   hasInsufficientMaterial,
@@ -57,6 +58,7 @@ export {
   countMovesWithoutProgress,
   isFiftyMoveRule,
   isThreefoldRepetition,
+  normalizePositionHistory,
   positionKey
 } from './rules';
 

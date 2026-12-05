@@ -4,29 +4,6 @@
  */
 
 /**
- * Generates a random 4-digit number with unique digits for the 1A2B game
- * @returns {string} A 4-digit string with unique digits
- */
-export const generateNumberFor1A2B = () => {
-  const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-  const result = [];
-  
-  // Ensure first digit is not 0
-  const firstDigit = Math.floor(Math.random() * 9) + 1;
-  result.push(firstDigit);
-  digits.splice(digits.indexOf(firstDigit), 1);
-  
-  // Get remaining 3 digits
-  for (let i = 0; i < 3; i++) {
-    const randomIndex = Math.floor(Math.random() * digits.length);
-    result.push(digits[randomIndex]);
-    digits.splice(randomIndex, 1);
-  }
-  
-  return result.join('');
-};
-
-/**
  * Analyze a guess against the target number
  * @param {string} guess - The 4-digit guess
  * @param {string} target - The 4-digit target number
@@ -83,10 +60,9 @@ export const isValidGuess = (guess) => {
 /**
  * Generates a hint based on remaining guesses and history
  * @param {Array} guessHistory - Previous guesses with their results
- * @param {string} target - The target number
  * @returns {string} A hint for the player
  */
-export const generateHint = (guessHistory, target) => {
+export const generateHint = (guessHistory) => {
   if (!guessHistory || guessHistory.length === 0) {
     return '猜一個4位數字，每個數字都不相同';
   }

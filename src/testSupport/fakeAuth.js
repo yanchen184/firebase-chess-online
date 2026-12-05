@@ -10,6 +10,8 @@ export const signInAs = (nextUser) => {
   user = nextUser;
 };
 
+export const readSignedInUser = () => user;
+
 /** 讓這些使用者可以從登入表單用 email 登入。 */
 export const registerAccounts = (users) => {
   accounts = new Map(users.map((account) => [account.email, account]));

@@ -46,12 +46,12 @@
 
 ### Requirement: 本機 emulator
 
-系統 SHALL 在 `REACT_APP_FIREBASE_EMULATOR=true` 時改用 projectId `demo-chess-online`，連本機 Auth（9099）與 Firestore（8080）emulator。
+系統 SHALL 在 `REACT_APP_FIREBASE_EMULATOR=true` 時改用 projectId `demo-chess-online`，連本機 Auth（9099）、Firestore（8080）與 Functions（5001）emulator。
 
 #### Scenario: 兩人對局 E2E（E2E-01）
 
 - **WHEN** 在 emulator 上執行 `e2e/two_player_match.py`
-- **THEN** 桌機與 iPhone 13 尺寸兩個瀏覽器從註冊、建局、受邀者加入前身分、加入、重新整理重連、手機聊天版面下到將死，十二個檢查全部通過
+- **THEN** 桌機與 iPhone 13 尺寸兩個瀏覽器從註冊、建局、受邀者加入前身分、加入、重新整理重連、手機聊天版面下到將死，再以 375px 手機玩一局 1A2B 到分出勝負，十五個檢查全部通過
 
 ### Requirement: 個人資料
 
@@ -81,5 +81,5 @@
 讀碼得出、未實測：
 
 - 推送到 `main` 會自動建置並發佈到 `gh-pages`，過程不跑測試；workflow 使用 Node 16 與 `npm install`。
-- `firestore.rules` 只在 emulator 載入，未部署；正式專案的規則仍無法確認。規則只檢查參與者與受邀者，不驗證棋步合法性。
+- `firestore.rules` 與 `functions/` 只在 emulator 載入，未部署；部署 Cloud Functions 需要 Blaze（付費）方案。正式專案的規則仍無法確認。規則只檢查參與者與受邀者，不驗證棋步合法性。
 - 沒有畫面連到 `/profile`。

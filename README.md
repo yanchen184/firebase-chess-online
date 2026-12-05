@@ -198,11 +198,14 @@ src/
   - lastMove: Object
 
   # 1A2B 特定欄位
-  - secretNumber: string (4位密碼)
+  - secretNumber: string (終局才由 Cloud Function 寫入)
   - currentTurn: string ('player1' | 'player2')
   - guesses: Array (猜測歷史)
   - maxGuesses: number
   - remainingGuesses: number
+
+/gameSecrets/{gameId}          # 只有 Cloud Function 讀寫，客戶端一律拒絕
+  - secretNumber: string
 
 /games/{gameId}/messages/{messageId}
   - text: string
@@ -241,11 +244,13 @@ src/
 git clone https://github.com/yanchen184/firebase-chess-online.git
 cd firebase-chess-online
 npm ci
+(cd functions && npm ci)
 ```
 
 2. 單元測試與建置
 ```bash
 CI=true npm test -- --watchAll=false
+(cd functions && npm test)
 CI=true npm run build
 ```
 
@@ -255,9 +260,9 @@ CI=true npm run build
 
 以下指令在 Git Bash 執行。
 
-1. 啟動 Auth 與 Firestore emulator（規則讀 `firestore.rules`，UI 在 http://127.0.0.1:4000）
+1. 啟動 Auth、Firestore 與 Functions emulator（規則讀 `firestore.rules`，1A2B 的 `guess1A2B` 跑在 5001，UI 在 http://127.0.0.1:4000）
 ```bash
-firebase emulators:start --project demo-chess-online
+firebase emulators:start --project demo-chess-online --only auth,firestore,functions
 ```
 
 2. 另開終端，啟動連 emulator 的開發伺服器
@@ -267,7 +272,7 @@ REACT_APP_FIREBASE_EMULATOR=true BROWSER=none PORT=3456 npx react-scripts start
 
 3. 開 http://localhost:3456/firebase-chess-online/
 
-4. 兩人對局 E2E（桌機 + iPhone 13 尺寸，從註冊下到將死，截圖與對局文件寫到輸出目錄）
+4. 兩人對局 E2E（桌機 + iPhone 13 尺寸，西洋棋從註冊下到將死，再以 375px 手機玩一局 1A2B；截圖與對局文件寫到輸出目錄）
 ```bash
 python e2e/two_player_match.py e2e-output
 ```
@@ -275,7 +280,7 @@ python e2e/two_player_match.py e2e-output
 ## 部署
 
 推上 `main` 由 `.github/workflows/deploy.yml` 建置並發佈到 `gh-pages` 分支。
-`firestore.rules` 尚未部署到正式專案。
+`firestore.rules` 與 `functions/` 尚未部署到正式專案。部署 Cloud Functions 需要 Firebase Blaze（付費）方案；未部署前，正式站的 1A2B 無法猜測。
 
 ## 未來發展方向
 
