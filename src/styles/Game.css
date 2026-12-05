@@ -355,34 +355,16 @@ button:disabled {
     text-align: center;
   }
   
-  /* Mobile chat toggle */
+  /* 手機版：聊天按鈕留在標題列，聊天區排在棋盤下方，不覆蓋棋盤 */
   .toggle-chat-button {
     display: block;
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 100;
-    border-radius: 50%;
-    width: 60px;
-    height: 60px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+    margin-left: 12px;
   }
-  
+
   .right-column {
     display: none;
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 300px;
-    z-index: 1000;
-    background-color: white;
-    box-shadow: -3px 0 10px rgba(0, 0, 0, 0.2);
   }
-  
+
   .right-column.show {
     display: block;
   }

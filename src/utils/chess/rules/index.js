@@ -11,7 +11,8 @@ import {
   isStalemate, 
   countMovesWithoutProgress, 
   isFiftyMoveRule, 
-  isThreefoldRepetition 
+  isThreefoldRepetition,
+  positionKey
 } from './draw';
 import { getPieceAtPosition, setPieceAtPosition } from '../board';
 
@@ -154,5 +155,6 @@ export {
   isStalemate,
   countMovesWithoutProgress,
   isFiftyMoveRule,
-  isThreefoldRepetition
+  isThreefoldRepetition,
+  positionKey
 };

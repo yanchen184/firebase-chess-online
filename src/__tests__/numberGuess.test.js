@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom';
+import { fireEvent, waitFor } from '@testing-library/react';
 import Game1A2B from '../pages/Game1A2B';
 import { createGame, joinGame, make1A2BGuess } from '../services/GameService';
 import { analyzeGuess, generateNumberFor1A2B, isValidGuess } from '../utils/1a2b';
@@ -53,10 +54,15 @@ test('GUESS-04 雙方合計 10 次都沒猜中就是和局', async () => {
   expect(gameOf(id)).toMatchObject({ status: 'completed', winner: 'draw', remainingGuesses: 0 });
 });
 
-test('GUESS-G1 缺口：打開 1A2B 對局頁就崩潰', async () => {
+test('GUESS-05 player2 打開 1A2B 對局頁可提交猜測，猜測歷史與聊天室都顯示結果', async () => {
   const id = await startGame();
   const { ui } = await openGamePage(BOB, id, Game1A2B);
-  expect(ui.getByTestId('crash')).toHaveTextContent("Cannot read properties of undefined (reading 'uid')");
+  expect(ui.queryByTestId('crash')).toBeNull();
+  fireEvent.change(ui.getByPlaceholderText('輸入4位不同的數字'), { target: { value: '1243' } });
+  fireEvent.click(ui.getByRole('button', { name: '提交' }));
+  await waitFor(() => expect(gameOf(id)).toMatchObject({ currentTurn: 'player1', guesses: [{ guess: '1243', a: 2, b: 2 }] }));
+  expect(await ui.findByText('2A2B')).toBeInTheDocument();
+  expect(await ui.findByText(/猜了/)).toHaveTextContent(`${BOB.displayName} 猜了 1243：2A2B`);
 });
 
 test('GUESS-G2 缺口：答案以明文存在雙方頁面都會讀取的對局文件', async () => {

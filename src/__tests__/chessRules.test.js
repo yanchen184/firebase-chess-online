@@ -1,6 +1,6 @@
 import {
   applyMove, canCastle, checkGameOutcome, hasInsufficientMaterial, initialBoardSetup, isFiftyMoveRule, isInCheck,
-  isThreefoldRepetition,
+  isThreefoldRepetition, positionKey,
 } from '../utils/chess';
 import { boardOf, countPositions, fromFen, legalTargets, pieceAt } from '../testSupport/chessPositions';
 
@@ -86,39 +86,68 @@ describe('終局', () => {
   });
 });
 
-describe('缺口：目前的錯誤行為', () => {
-  test('RULE-G1 缺口：過路兵吃子後會露出己王，仍被當成合法', () => {
+describe('過路兵與王的安全', () => {
+  test('RULE-09 過路兵吃子後會露出己王時不是合法步', () => {
     const board = boardOf({ a5: 'K', h5: 'r', b5: 'P', c5: 'p', h8: 'k' });
-    expect(legalTargets(board, 'b5', pawnMove('c7', 'c5', 'black'))).toContain('c6');
-    const { board: after } = applyMove(board, 'b5', 'c6', pawnMove('c7', 'c5', 'black'));
-    expect(['b5', 'c5', 'd5', 'e5', 'f5', 'g5'].map((square) => pieceAt(after, square))).toEqual(Array(6).fill(null));
+    expect(legalTargets(board, 'b5', pawnMove('c7', 'c5', 'black'))).toEqual(['b6']);
   });
 
-  test('RULE-G1 缺口：深度 2 的走法總數為 193，正確值是 191', () => {
-    expect(countPositions(fromFen('8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8'), 'white', 2)).toBe(193);
+  test.each([[1, 14], [2, 191], [3, 2812]])('RULE-09 含過路兵牽制的局面深度 %i 為 %i', (depth, expected) => {
+    expect(countPositions(fromFen('8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8'), 'white', depth)).toBe(expected);
   });
 
-  test('RULE-G2 缺口：能用過路兵吃掉將軍的兵，仍判成將死', () => {
+  test('RULE-10 能用過路兵吃掉將軍的兵時不是將死', () => {
     const board = boardOf({ h4: 'K', h5: 'P', a8: 'k', g5: 'p', c8: 'b', a3: 'r', g8: 'r' });
     const lastMove = pawnMove('g7', 'g5', 'black');
-    expect(legalTargets(board, 'h5', lastMove)).not.toContain('g6');
-    expect(checkGameOutcome(board, 'white', lastMove)).toEqual({ winner: 'black', reason: 'Checkmate' });
+    expect(legalTargets(board, 'h5', lastMove)).toContain('g6');
+    expect(checkGameOutcome(board, 'white', lastMove)).toBeNull();
     const { board: after } = applyMove(board, 'h5', 'g6', lastMove);
     expect(pieceAt(after, 'g5')).toBeNull();
     expect(isInCheck(after, 'white')).toBe(false);
   });
+});
 
-  test('RULE-G3 缺口：雙方各剩一隻同色格的象，沒有判和', () => {
-    expect(hasInsufficientMaterial(boardOf({ e1: 'K', e8: 'k', c1: 'B', f8: 'b' }))).toBe(false);
+describe('和棋判定', () => {
+  test.each([
+    ['同色格單象', { c1: 'B', f8: 'b' }, true],
+    ['異色格單象', { c1: 'B', c8: 'b' }, false],
+  ])('RULE-11 雙方各剩一隻象：%s', (name, extra, expected) => {
+    expect(hasInsufficientMaterial(boardOf({ e1: 'K', e8: 'k', ...extra }))).toBe(expected);
   });
 
-  test('RULE-G4 缺口：馬走出再走回，起始局面出現三次仍不判重複', () => {
+  const playKeys = (moves) => moves.reduce(
+    ({ board, turn, keys }, [from, to]) => {
+      const piece = pieceAt(board, from);
+      const next = applyMove(board, from, to).board;
+      const nextTurn = turn === 'white' ? 'black' : 'white';
+      return { board: next, turn: nextTurn, keys: [...keys, positionKey(next, nextTurn, { from, to, piece })] };
+    },
+    { board: initialBoardSetup(), turn: 'white', keys: [positionKey(initialBoardSetup(), 'white')] }
+  ).keys;
+
+  test('RULE-12 馬走出再走回，起始局面第三次出現時判三次重複', () => {
     const cycle = [['g1', 'f3'], ['g8', 'f6'], ['f3', 'g1'], ['f6', 'g8']];
-    const boards = [...cycle, ...cycle].reduce(
-      (history, [from, to]) => [...history, applyMove(history[history.length - 1], from, to).board],
-      [initialBoardSetup()]
-    );
-    expect(boards).toHaveLength(9);
-    expect(isThreefoldRepetition(boards.map((board) => ({ board, enPassantTarget: null })))).toBe(false);
+    const keys = playKeys([...cycle, ...cycle]);
+    expect(keys).toHaveLength(9);
+    expect(isThreefoldRepetition(keys.slice(0, 8))).toBe(false);
+    expect(isThreefoldRepetition(keys)).toBe(true);
+  });
+
+  test('RULE-12 輪到的一方不同或易位權不同時不算同一局面', () => {
+    const board = boardOf({ e1: 'K', h1: 'R', e8: 'k' }, ['e1', 'h1']);
+    expect(positionKey(board, 'white')).not.toBe(positionKey(board, 'black'));
+    const walked = applyMove(applyMove(board, 'e1', 'f1').board, 'f1', 'e1').board;
+    expect(positionKey(walked, 'white')).not.toBe(positionKey(board, 'white'));
+    expect(isThreefoldRepetition([board, walked, walked].map((b) => positionKey(b, 'white')))).toBe(false);
+  });
+
+  test('RULE-12 只有能合法吃過路兵時才把過路兵格算進局面', () => {
+    const lastMove = pawnMove('b2', 'b4', 'white');
+    const capturable = boardOf({ e1: 'K', a4: 'k', b4: 'P', c4: 'p' });
+    const pinned = boardOf({ e1: 'K', a4: 'k', b4: 'P', c4: 'p', h4: 'R' });
+    const noPawn = boardOf({ e1: 'K', a4: 'k', b4: 'P' });
+    expect(positionKey(capturable, 'black', lastMove).endsWith(' b3')).toBe(true);
+    expect(positionKey(pinned, 'black', lastMove).endsWith(' -')).toBe(true);
+    expect(positionKey(noPawn, 'black', lastMove)).toBe(positionKey(noPawn, 'black'));
   });
 });

@@ -5,7 +5,9 @@ import App from '../App';
 import { AuthProvider } from '../contexts/AuthContext';
 import { createGame } from '../services/GameService';
 import { ALICE, BOB, CAROL, prepareBrowser, settle } from '../testSupport/clients';
-import { registerAccounts, signInAs } from '../testSupport/fakeAuth';
+import {
+  failNextProfileUpdate, readProfileUpdates, registerAccounts, resetProfileUpdates, signInAs,
+} from '../testSupport/fakeAuth';
 import { readCollection, readDocument, resetFirestore } from '../testSupport/fakeFirestore';
 
 jest.mock('firebase/firestore', () => require('../testSupport/fakeFirestore'));
@@ -38,6 +40,7 @@ beforeEach(() => {
   resetFirestore();
   prepareBrowser();
   registerAccounts([ALICE, BOB, CAROL]);
+  resetProfileUpdates();
 });
 
 afterEach(() => {
@@ -101,11 +104,20 @@ test('APP-06 未登入打開對局連結，登入後回到同一局', async () =
   expect(await screen.findByRole('button', { name: '加入對局' })).toBeInTheDocument();
 });
 
-test('APP-G5 缺口：個人資料頁按更新後，成功與失敗訊息都沒有', async () => {
+test('APP-07 個人資料頁按更新後寫入顯示名稱並顯示成功訊息', async () => {
   openApp(ALICE, '/profile');
   fireEvent.change(await screen.findByLabelText('Display Name'), { target: { value: '新名字' } });
   fireEvent.click(screen.getByRole('button', { name: 'Update Profile' }));
-  await settle();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Profile updated successfully!');
+  expect(readProfileUpdates()).toEqual([{ uid: ALICE.uid, displayName: '新名字' }]);
   expect(screen.getByRole('button', { name: 'Update Profile' })).toBeEnabled();
-  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('APP-07 個人資料更新失敗時顯示錯誤訊息', async () => {
+  failNextProfileUpdate(Object.assign(new Error('network'), { code: 'auth/network-request-failed' }));
+  openApp(ALICE, '/profile');
+  fireEvent.change(await screen.findByLabelText('Display Name'), { target: { value: '新名字' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Update Profile' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Failed to update profile. Please try again.');
+  expect(readProfileUpdates()).toEqual([]);
 });

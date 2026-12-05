@@ -21,7 +21,8 @@ import {
   wouldMoveResultInCheck,
   applyMove,
   isInCheck,
-  checkGameOutcome
+  checkGameOutcome,
+  positionKey
 } from '../utils/chess';
 import { toAlgebraic } from '../utils/chess/notation';
 import { generateNumberFor1A2B } from '../utils/1a2b';
@@ -86,9 +87,7 @@ export const createGame = async (player1, player2, gameType = 'chess') => {
       drawOfferBy: null,
       moves: [],
       notation: [],
-      boardPositions: [
-        { board: initialBoardSetup(), enPassantTarget: null }
-      ],
+      boardPositions: [positionKey(initialBoardSetup(), 'white')],
       lastMove: null
     };
   } else if (gameType === '1a2b') {
@@ -191,7 +190,7 @@ const colorOf = (game, playerId) => {
 
 const isLegalMove = (board, from, to, piece, lastMove) =>
   calculatePieceMoves(board, from, piece, lastMove)
-    .filter((target) => !wouldMoveResultInCheck(board, from, target, piece.color))
+    .filter((target) => !wouldMoveResultInCheck(board, from, target, piece.color, lastMove))
     .includes(to);
 
 /**
@@ -238,10 +237,7 @@ export const makeChessMove = async (gameId, { from, to, promotionPiece }, player
       timestamp: new Date().toISOString()
     };
     const moves = [...(game.moves || []), move];
-    const boardPositions = [
-      ...(game.boardPositions || []),
-      { board, enPassantTarget: piece.type === 'pawn' && Math.abs(from[1] - to[1]) === 2 ? to : null }
-    ];
+    const boardPositions = [...(game.boardPositions || []), positionKey(board, nextTurn, move)];
     const outcome = checkGameOutcome(board, nextTurn, move, moves, boardPositions);
     const isCheckmate = outcome?.reason === 'Checkmate';
     const notation = toAlgebraic(move, { isCheck: move.isCheck, isCheckmate });

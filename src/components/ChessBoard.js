@@ -137,7 +137,7 @@ const ChessBoard = ({
     
     // Filter out moves that would result in check
     const legalMoves = potentialMoves.filter(move => 
-      !wouldMoveResultInCheck(board, position, move, piece.color)
+      !wouldMoveResultInCheck(board, position, move, piece.color, lastMove)
     );
     
     console.log(`Valid moves:`, legalMoves);

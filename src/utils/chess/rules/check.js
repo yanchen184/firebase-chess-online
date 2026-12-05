@@ -4,6 +4,7 @@
 
 import { findKingPosition, getPieceAtPosition, setPieceAtPosition } from '../board';
 import { calculatePieceMoves } from '../moves';
+import { applyEnPassant, isEnPassantMove } from './enPassant';
 
 /**
  * Checks if a position is under attack by the opponent.
@@ -49,18 +50,17 @@ export const isInCheck = (board, color) => {
  * @param {string} from - Starting position
  * @param {string} to - Ending position
  * @param {string} color - Color of the moving piece
+ * @param {Object} lastMove - The last move made, needed to apply en passant captures
  * @returns {boolean} True if the move would result in check
  */
-export const wouldMoveResultInCheck = (board, from, to, color) => {
-  // Create a temporary board with the move applied
-  const tempBoard = [...board];
-  const piece = getPieceAtPosition(tempBoard, from);
-  
+export const wouldMoveResultInCheck = (board, from, to, color, lastMove = null) => {
+  const piece = getPieceAtPosition(board, from);
+
   if (!piece) return true; // Should not happen
-  
-  // Apply the move
-  const newBoard = setPieceAtPosition(tempBoard, from, null);
-  const finalBoard = setPieceAtPosition(newBoard, to, { ...piece, hasMoved: true });
+
+  const finalBoard = isEnPassantMove(board, from, to, lastMove)
+    ? applyEnPassant(board, from, to, lastMove)
+    : setPieceAtPosition(setPieceAtPosition(board, from, null), to, { ...piece, hasMoved: true });
   
   // Find king position after the move
   const kingPosition = findKingPosition(finalBoard, color);
@@ -89,7 +89,7 @@ export const hasLegalMoves = (board, color, lastMove = null) => {
     
     // Check each move to see if it's legal (doesn't put own king in check)
     for (const move of moves) {
-      if (!wouldMoveResultInCheck(board, cell.position, move, color)) {
+      if (!wouldMoveResultInCheck(board, cell.position, move, color, lastMove)) {
         return true; // Found at least one legal move
       }
     }

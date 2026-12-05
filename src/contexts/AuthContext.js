@@ -96,6 +96,11 @@ export const AuthProvider = ({ children }) => {
     return signOut(auth);
   };
 
+  const updateUserProfile = async (changes) => {
+    if (!currentUser) throw new Error('Not signed in');
+    await updateProfile(currentUser, changes);
+  };
+
   // Listen for auth state changes
   useEffect(() => {
     console.log('Setting up auth state listener');
@@ -114,6 +119,7 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    updateProfile: updateUserProfile,
     error,
     loading
   };

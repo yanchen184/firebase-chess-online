@@ -229,15 +229,38 @@ describe('對局回歸', () => {
   });
 });
 
-describe('對局缺口', () => {
-  test('MATCH-G9 缺口：每步都把整個棋盤再存進同一份文件，起始棋盤約 2 KB', async () => {
+describe('局面紀錄與受邀者', () => {
+  test('MATCH-18 每步只追加一筆不到 100 位元組的局面鍵，整份文件增加不到 500 位元組', async () => {
     const id = await startGame();
     const white = await openGamePage(ALICE, id, Game);
-    const before = gameOf(id).boardPositions.length;
+    const before = gameOf(id);
     await play(id, white, 'e2', 'e4');
-    expect(gameOf(id).boardPositions).toHaveLength(before + 1);
-    const size = storedSize(gameOf(id).boardPositions[0]);
-    expect(size).toBeGreaterThan(1900);
-    expect(size).toBeLessThan(2100);
+    const after = gameOf(id);
+    expect(after.boardPositions).toHaveLength(before.boardPositions.length + 1);
+    after.boardPositions.forEach((key) => expect(storedSize(key)).toBeLessThan(100));
+    expect(storedSize(after) - storedSize(before)).toBeLessThan(500);
+  });
+
+  test('MATCH-19 線上對局雙方馬走出走回兩輪，起始局面第三次出現時判和', async () => {
+    const id = await startGame();
+    const cycle = [['g1', 'f3', ALICE], ['g8', 'f6', BOB], ['f3', 'g1', ALICE], ['f6', 'g8', BOB]];
+    const moves = [...cycle, ...cycle];
+    for (const [index, [from, to, player]] of moves.entries()) {
+      expect(gameOf(id).status).toBe('active');
+      await makeChessMove(id, { from, to }, player.uid);
+      if (index === moves.length - 2) expect(gameOf(id).status).toBe('active');
+    }
+    expect(gameOf(id)).toMatchObject({ status: 'completed', winner: 'draw', winReason: 'Threefold repetition' });
+  });
+
+  test('MATCH-20 受邀者加入前開啟對局頁，不列為觀眾並看到受邀身分', async () => {
+    const id = await createGame(ALICE, BOB);
+    const invitee = await openGamePage(BOB, id, Game);
+    await settle();
+    expect(readCollection(`games/${id}/spectators`)).toHaveLength(0);
+    expect(invitee.container.querySelector('.black-player')).toHaveTextContent('(你，受邀尚未加入)');
+    const stranger = await openGamePage(CAROL, id, Game);
+    await waitFor(() => expect(readCollection(`games/${id}/spectators`)).toHaveLength(1));
+    expect(stranger.container.querySelector('.black-player')).not.toHaveTextContent('受邀尚未加入');
   });
 });

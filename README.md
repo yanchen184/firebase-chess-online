@@ -194,7 +194,7 @@ src/
   - drawOfferBy: string ('white' | 'black' | null)
   - moves: Array (移動歷史)
   - notation: Array (代數符號)
-  - boardPositions: Array (棋盤歷史)
+  - boardPositions: Array (每步後的局面鍵字串，用於三次重複判定)
   - lastMove: Object
 
   # 1A2B 特定欄位

@@ -57,11 +57,16 @@ const SpectatorsList = ({ gameId, game }) => {
     currentUser && game &&
     (game.whitePlayer?.uid === currentUser.uid || game.blackPlayer?.uid === currentUser.uid)
   );
+  const isPendingInvitee = Boolean(
+    currentUser && game && game.status === 'waiting' && game.invitedEmail &&
+    (currentUser.email || '').toLowerCase() === game.invitedEmail
+  );
+  const isParticipant = isPlayer || isPendingInvitee;
   const hasGame = Boolean(game);
 
-  // 非玩家開啟對局時登記為觀眾，離開時移除紀錄。
+  // 非玩家、非待加入的受邀者開啟對局時登記為觀眾，離開時移除紀錄。
   useEffect(() => {
-    if (!gameId || !currentUser || !hasGame || isPlayer) return;
+    if (!gameId || !currentUser || !hasGame || isParticipant) return;
 
     const spectatorRef = doc(db, 'games', gameId, 'spectators', currentUser.uid);
     setDoc(spectatorRef, {
@@ -82,7 +87,7 @@ const SpectatorsList = ({ gameId, game }) => {
       clearInterval(heartbeat);
       deleteDoc(spectatorRef).catch((error) => console.error('Error removing spectator:', error));
     };
-  }, [gameId, currentUser, hasGame, isPlayer]);
+  }, [gameId, currentUser, hasGame, isParticipant]);
 
   // Toggle expanded view
   const toggleExpanded = () => {

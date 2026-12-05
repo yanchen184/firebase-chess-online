@@ -120,6 +120,14 @@ with sync_playwright() as p:
         shot(b, "03-mobile-invite-join")
     check("B 用對局連結註冊後回到同一局並看到加入按鈕", step_invitee)
 
+    def step_invitee_identity():
+        expect(b.locator(".black-player")).to_contain_text("(你，受邀尚未加入)")
+        time.sleep(1)
+        for pg in (a, b):
+            expect(pg.locator(".spectators-header")).to_contain_text("觀眾 (0)")
+        shot(b, "03b-mobile-invitee-identity")
+    check("B 加入前標示為受邀者，不列入觀眾", step_invitee_identity)
+
     def step_join():
         b.get_by_role("button", name="加入對局").click()
         expect(a.locator(".current-turn")).to_contain_text("的回合", timeout=10000)
@@ -148,6 +156,27 @@ with sync_playwright() as p:
         assert "♙" in square(b, "g4").inner_text()
         shot(b, "04-mobile-after-reload")
     check("B 重新整理後回到同一局，局面與回合正確", step_reconnect)
+
+    def overlaps(r1, r2):
+        return not (r1["x"] + r1["width"] <= r2["x"] or r2["x"] + r2["width"] <= r1["x"]
+                    or r1["y"] + r1["height"] <= r2["y"] or r2["y"] + r2["height"] <= r1["y"])
+
+    def step_mobile_chat():
+        button = b.locator(".toggle-chat-button")
+        expect(button).to_be_visible()
+        board = b.locator(".chess-board").bounding_box()
+        assert not overlaps(button.bounding_box(), board), "chat button overlaps board"
+        assert b.locator(".game-header").evaluate("(h, btn) => h.contains(btn)", button.element_handle())
+        button.click()
+        chat = b.locator(".right-column.show")
+        expect(chat).to_be_visible()
+        chat_box = chat.bounding_box()
+        board = b.locator(".chess-board").bounding_box()
+        assert chat_box["y"] >= board["y"] + board["height"], f"chat {chat_box} board {board}"
+        shot(b, "04b-mobile-chat-below-board")
+        button.click()
+        expect(b.locator(".right-column")).to_be_hidden()
+    check("手機聊天鈕在標題列不遮棋盤，聊天區開在棋盤下方", step_mobile_chat)
 
     def step_mate():
         move(b, "d8", "h4")

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-規定兩位玩家透過 Firestore 對戰的流程。程式基準為分支 `yanchen184/fix-chess-online-match`（自 `a2a8a50`）。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
+規定兩位玩家透過 Firestore 對戰的流程。程式基準為分支 `yanchen184/fix-chess-online-match`（PR #1）。本檔描述目前行為。
 
 ## Requirements
 
@@ -27,7 +27,7 @@
 
 ### Requirement: 結束對局
 
-系統 SHALL 在將死、同意和棋、投降或 50 步規則成立時結束對局。
+系統 SHALL 在將死、同意和棋、投降、50 步或三次重複成立時結束對局。
 
 #### Scenario: 將死（MATCH-03）
 
@@ -54,6 +54,11 @@
 - **WHEN** 第 100 個沒有吃子或動兵的半步走完
 - **THEN** 該步即判和
 
+#### Scenario: 三次重複和棋（MATCH-19）
+
+- **WHEN** 雙方馬走出再走回，同一局面第三次出現
+- **THEN** 該步即判和，原因為 `Threefold repetition`；第二次出現時對局仍進行中
+
 #### Scenario: 提和後繼續走棋（MATCH-12）
 
 - **WHEN** 提和後有人走棋
@@ -61,7 +66,7 @@
 
 ### Requirement: 聊天與觀戰
 
-系統 SHALL 同步聊天，把非玩家列為觀眾，並在觀眾離開時移除紀錄。
+系統 SHALL 同步聊天，把非玩家、非受邀者列為觀眾，並在觀眾離開時移除紀錄。
 
 #### Scenario: 聊天（MATCH-07）
 
@@ -77,6 +82,16 @@
 
 - **WHEN** 觀戰期間有人走棋
 - **THEN** 觀戰者看到新局面
+
+#### Scenario: 受邀者加入前（MATCH-20）
+
+- **WHEN** 受邀者在加入前打開對局
+- **THEN** 不列為觀眾，黑方名稱旁顯示「(你，受邀尚未加入)」；第三人打開時仍列為觀眾，且看不到此標示
+
+#### Scenario: 手機版聊天（MATCH-21）
+
+- **WHEN** 在 iPhone 13 尺寸開啟對局
+- **THEN** 「聊天」按鈕在標題列、不與棋盤重疊；打開後聊天區排在棋盤下方
 
 ### Requirement: 棋譜與錯誤顯示
 
@@ -111,18 +126,18 @@
 - **WHEN** 邀請自己或 email 格式錯誤
 - **THEN** 拒絕建局
 
-### Requirement: 缺口：長對局
+### Requirement: 局面紀錄
 
-目前系統 SHALL 把每步的棋盤存進同一份文件。
+系統 SHALL 以精簡字串記錄每個局面，供三次重複比對。
 
-#### Scenario: 文件持續變大（MATCH-G9）
+#### Scenario: 局面鍵大小（MATCH-18）
 
 - **WHEN** 每走一步
-- **THEN** 文件增加一份棋盤，起始棋盤約 2 KB；未實測超過 Firestore 的 1 MiB 上限
+- **THEN** `boardPositions` 追加一筆局面鍵（64 格、輪到方、易位權、過路兵格，約 75 bytes）；整份文件每步增加不到 500 bytes（實測 444）
 
 ## Evidence and limits
 
-測試檔：`src/__tests__/onlineMatch.test.js`。MATCH-01、02、03 與重新整理後重連另由 `e2e/two_player_match.py` 在 emulator 以兩個瀏覽器實測。
+測試檔：`src/__tests__/onlineMatch.test.js`。MATCH-01、02、03、20、21 與重新整理後重連另由 `e2e/two_player_match.py` 在 emulator 以兩個瀏覽器實測；MATCH-21 只有 E2E。
 
 | 編號 | 條件 | 狀態 |
 |---|---|---|
@@ -143,11 +158,13 @@
 | MATCH-15 | 建局檢查 | 通過 |
 | MATCH-16 | 50 步和棋 | 通過 |
 | MATCH-17 | 投降訊息 | 通過 |
-| MATCH-G9 | 文件持續變大 | 缺口已重現 |
+| MATCH-18 | 局面鍵大小 | 通過 |
+| MATCH-19 | 三次重複和棋 | 通過 |
+| MATCH-20 | 受邀者加入前 | 通過 |
+| MATCH-21 | 手機版聊天 | 通過（E2E） |
 
 讀碼或 E2E 觀察得出、未寫成測試：
 
-- 受邀者加入前打開對局，會被列為觀眾。
-- 手機尺寸下，「聊天」浮動按鈕蓋住棋盤右下角附近的格子。
 - 升變視窗沒有取消。
-- 走棋規則沿用 chess-rules，其缺口（RULE-G1 至 G4）同樣影響線上對局。
+- `moves`、`notation` 等欄位仍隨每步增長，文件沒有上限保護；依每步 444 bytes 推算約兩千多步才接近 1 MiB，未實測。
+- 修正前建立的對局，`boardPositions` 是棋盤物件；新程式仍能讀取，但舊物件與新局面鍵不會比對成同一局面，這類對局的三次重複從修正後的局面開始計算。

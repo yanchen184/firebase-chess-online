@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { onSnapshot, doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -26,6 +26,7 @@ const Game = () => {
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [showChat, setShowChat] = useState(false);
+  const chatRef = useRef(null);
   
   // Subscribe to game updates
   useEffect(() => {
@@ -197,6 +198,11 @@ const Game = () => {
   const toggleChat = () => {
     setShowChat(!showChat);
   };
+
+  // 手機版聊天區在棋盤下方，打開時捲到聊天區。
+  useEffect(() => {
+    if (showChat) chatRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [showChat]);
   
   // Go back to games list
   const handleBack = () => {
@@ -339,6 +345,9 @@ const Game = () => {
             <div className="player-name">
               {game.black}
               {isBlackPlayer && <span className="you-indicator">(你)</span>}
+              {game.status === 'waiting' && isInvited && (
+                <span className="you-indicator">(你，受邀尚未加入)</span>
+              )}
             </div>
             <div className="player-pieces">
               ♟♞♝♜♛♚
@@ -375,7 +384,7 @@ const Game = () => {
             </div>
           </div>
           
-          <div className={`right-column ${showChat ? 'show' : ''}`}>
+          <div ref={chatRef} className={`right-column ${showChat ? 'show' : ''}`}>
             <GameChat gameId={gameId} game={game} />
           </div>
         </div>

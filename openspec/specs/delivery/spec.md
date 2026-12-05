@@ -2,7 +2,7 @@
 
 ## Purpose
 
-規定網站啟動、頁面入口、本機 emulator 與發佈。程式基準為分支 `yanchen184/fix-chess-online-match`（自 `a2a8a50`）。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
+規定網站啟動、頁面入口、本機 emulator 與發佈。程式基準為分支 `yanchen184/fix-chess-online-match`（PR #1）。本檔描述目前行為。
 
 ## Requirements
 
@@ -51,16 +51,16 @@
 #### Scenario: 兩人對局 E2E（E2E-01）
 
 - **WHEN** 在 emulator 上執行 `e2e/two_player_match.py`
-- **THEN** 桌機與 iPhone 13 尺寸兩個瀏覽器從註冊、建局、加入、重新整理重連下到將死，十個檢查全部通過
+- **THEN** 桌機與 iPhone 13 尺寸兩個瀏覽器從註冊、建局、受邀者加入前身分、加入、重新整理重連、手機聊天版面下到將死，十二個檢查全部通過
 
-### Requirement: 缺口：個人資料沒有回應
+### Requirement: 個人資料
 
-目前系統 SHALL 在更新個人資料後不顯示結果。
+系統 SHALL 在個人資料頁更新顯示名稱，並顯示結果。
 
-#### Scenario: 更新個人資料（APP-G5）
+#### Scenario: 更新個人資料（APP-07）
 
-- **WHEN** 按下更新
-- **THEN** 成功與失敗訊息都沒有
+- **WHEN** 輸入新顯示名稱並按「Update Profile」
+- **THEN** 寫入 Firebase Auth 的 displayName，顯示「Profile updated successfully!」；寫入失敗時顯示「Failed to update profile. Please try again.」且沒有寫入
 
 ## Evidence and limits
 
@@ -74,8 +74,9 @@
 | APP-04 | 受邀者加入 | 通過 |
 | APP-05 | 未受邀者 | 通過 |
 | APP-06 | 登入後回到原頁 | 通過 |
+| APP-07 | 更新個人資料 | 通過 |
 | E2E-01 | 兩人對局 E2E | 通過（2026-12-06，本機 emulator） |
-| APP-G5 | 更新個人資料 | 缺口已重現 |
+
 
 讀碼得出、未實測：
 

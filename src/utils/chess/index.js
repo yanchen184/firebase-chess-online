@@ -56,7 +56,8 @@ export {
   isStalemate,
   countMovesWithoutProgress,
   isFiftyMoveRule,
-  isThreefoldRepetition
+  isThreefoldRepetition,
+  positionKey
 } from './rules';
 
 // Utility functions

@@ -39,4 +39,23 @@ export const signOut = async () => {
   user = null;
   notify();
 };
-export const updateProfile = async () => {};
+let profileUpdates = [];
+let nextProfileFailure = null;
+
+/** 下一次 updateProfile 拋出這個錯誤。 */
+export const failNextProfileUpdate = (error) => {
+  nextProfileFailure = error;
+};
+export const readProfileUpdates = () => profileUpdates;
+export const resetProfileUpdates = () => {
+  profileUpdates = [];
+  nextProfileFailure = null;
+};
+export const updateProfile = async (target, changes) => {
+  if (nextProfileFailure) {
+    const error = nextProfileFailure;
+    nextProfileFailure = null;
+    throw error;
+  }
+  profileUpdates = [...profileUpdates, { uid: target?.uid, ...changes }];
+};

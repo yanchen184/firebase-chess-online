@@ -25,7 +25,7 @@ export const pieceAt = (board, position) => board.find((square) => square.positi
 export const legalTargets = (board, from, lastMove = null) => {
   const piece = pieceAt(board, from);
   return calculatePieceMoves(board, from, piece, lastMove)
-    .filter((to) => !wouldMoveResultInCheck(board, from, to, piece.color))
+    .filter((to) => !wouldMoveResultInCheck(board, from, to, piece.color, lastMove))
     .sort();
 };
 
