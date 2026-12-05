@@ -125,81 +125,88 @@ describe('對局流程', () => {
     clickMove(guest, 'e2', 'e4');
     expect(guest.container.querySelectorAll('.valid-move')).toHaveLength(0);
     expect(guest.ui.queryByText('投降')).toBeNull();
-    expect(guest.unmount).toThrow('cleanup is not a function');
+    guest.unmount();
+    expect(readDocument(`games/${id}/spectators/${CAROL.uid}`)).toBeUndefined();
   });
 });
 
-describe('對局缺口', () => {
-  test('MATCH-G1 缺口：有人走棋後，觀戰者的頁面崩潰，觀眾紀錄也留著', async () => {
+describe('對局回歸', () => {
+  test('MATCH-09 有人走棋後，觀戰者看到新局面，離開後觀眾紀錄移除', async () => {
     const id = await startGame();
     const white = await openGamePage(ALICE, id, Game);
     const guest = await openGamePage(CAROL, id, Game);
     await guest.ui.findByText('觀眾 (1)');
     await play(id, white, 'e2', 'e4');
-    expect(await guest.ui.findByTestId('crash')).toHaveTextContent('cleanup is not a function');
-    expect(readDocument(`games/${id}/spectators/${CAROL.uid}`)).toMatchObject({ active: true });
+    await waitFor(() => expect(squareOf(guest.container, 'e4')).toHaveTextContent('♙'));
+    expect(guest.ui.queryByTestId('crash')).toBeNull();
+    guest.unmount();
+    expect(readDocument(`games/${id}/spectators/${CAROL.uid}`)).toBeUndefined();
   });
 
-  test('MATCH-G2 缺口：走棋後「着法記錄」仍是空的，將死記成 +', async () => {
+  test('MATCH-10 着法記錄存進對局並顯示，將死記成 #', async () => {
     const id = await startGame();
     const { white, black } = await openBoth(id);
     await play(id, white, 'f2', 'f3');
     await play(id, black, 'e7', 'e5');
     await play(id, white, 'g2', 'g4');
     await play(id, black, 'd8', 'h4');
-    expect(white.container.querySelectorAll('.notation-item')).toHaveLength(0);
-    expect(systemMessages(id).filter(({ type }) => type === 'move').map(({ move }) => move)).toContain('Qh4+');
+    expect(gameOf(id).notation).toEqual(['f3', 'e5', 'g4', 'Qh4#']);
+    await waitFor(() => expect(white.container.querySelectorAll('.notation-item').length).toBeGreaterThan(0));
+    expect(white.container.textContent).toContain('Qh4#');
+    expect(systemMessages(id).filter(({ type }) => type === 'move').map(({ move }) => move)).toContain('Qh4#');
   });
 
-  test('MATCH-G3 缺口：投降的聊天室系統訊息是空白', async () => {
-    const id = await startGame();
-    const { white, black } = await openBoth(id);
-    fireEvent.click(white.ui.getByText('投降'));
-    await waitFor(() => expect(gameOf(id).status).toBe('completed'));
-    const messages = black.container.querySelectorAll('.system-message');
-    expect([...messages].map(({ textContent }) => textContent)).toEqual(['']);
-  });
-
-  test('MATCH-G4 缺口：棋步寫入失敗時，聊天室仍顯示已走棋，且整頁換成錯誤', async () => {
+  test('MATCH-11 棋步寫入失敗時，顯示錯誤、棋盤仍在、聊天室沒有走棋訊息', async () => {
     const id = await startGame();
     const white = await openGamePage(ALICE, id, Game);
     failWritesWhen((operation, path) => operation === 'update' && path === `games/${id}`);
     clickMove(white, 'e2', 'e4');
-    expect(await white.ui.findByText('無法更新遊戲')).toBeInTheDocument();
-    expect(white.container.querySelector('.chess-square')).toBeNull();
+    expect(await white.ui.findByRole('alert')).toHaveTextContent('無法更新遊戲');
+    expect(white.container.querySelector('.chess-square')).not.toBeNull();
     expect(gameOf(id).moves).toHaveLength(0);
-    expect(systemMessages(id)).toMatchObject([{ type: 'move', move: 'e4' }]);
+    expect(systemMessages(id).filter(({ type }) => type === 'move')).toHaveLength(0);
   });
 
-  test('MATCH-G5 缺口：提和後雙方繼續走棋，提議仍在，提議者不能投降', async () => {
+  test('MATCH-12 提和後有人走棋，提議清除，提議者仍可投降', async () => {
     const id = await startGame();
     const { white, black } = await openBoth(id);
     fireEvent.click(white.ui.getByText('提出和棋'));
     await white.ui.findByText('已提出和棋');
+    expect(white.ui.getByText('投降')).toBeEnabled();
     await play(id, white, 'e2', 'e4');
+    expect(gameOf(id).drawOfferBy).toBeNull();
     await play(id, black, 'e7', 'e5');
-    expect(gameOf(id).drawOfferBy).toBe('white');
-    expect(white.ui.getByText('投降')).toBeDisabled();
+    expect(white.ui.getByText('投降')).toBeEnabled();
   });
 
-  test('MATCH-G6 缺口：服務層接受沒輪到的一方與不合法的棋步', async () => {
+  test('MATCH-13 服務層拒絕沒輪到的一方、不合法的棋步與非玩家', async () => {
     const id = await startGame();
-    const queen = { type: 'queen', color: 'black' };
-    await makeChessMove(id, 'd8', 'd1', queen, boardOf({ e8: 'k', d1: 'q' }), {});
-    expect(gameOf(id).moves).toHaveLength(1);
-    expect(pieceAt(gameOf(id).board, 'd1')).toMatchObject(queen);
+    await expect(makeChessMove(id, { from: 'e7', to: 'e5' }, BOB.uid)).rejects.toThrow('Not your turn');
+    await expect(makeChessMove(id, { from: 'd1', to: 'd8' }, ALICE.uid)).rejects.toThrow('Illegal move');
+    await expect(makeChessMove(id, { from: 'e7', to: 'e5' }, ALICE.uid)).rejects.toThrow('Illegal move');
+    await expect(makeChessMove(id, { from: 'e2', to: 'e4' }, CAROL.uid)).rejects.toThrow('You are not a player in this game');
+    expect(gameOf(id).moves).toHaveLength(0);
+    const { notation } = await makeChessMove(id, { from: 'e2', to: 'e4' }, ALICE.uid);
+    expect(notation).toBe('e4');
+    expect(pieceAt(gameOf(id).board, 'e4')).toMatchObject({ type: 'pawn', color: 'white' });
   });
 
-  test('MATCH-G7 缺口：未受邀的人可以加入，建局者也可以加入自己的局', async () => {
+  test('MATCH-14 未受邀的人與建局者都不能加入，email 大小寫不同仍可加入', async () => {
     const invited = await createGame(ALICE, BOB);
-    await joinGame(invited, CAROL);
-    expect(gameOf(invited)).toMatchObject({ status: 'active', blackPlayer: { uid: CAROL.uid } });
-    const own = await createGame(ALICE, BOB);
-    await joinGame(own, ALICE);
-    expect(gameOf(own)).toMatchObject({ whitePlayer: { uid: ALICE.uid }, blackPlayer: { uid: ALICE.uid } });
+    await expect(joinGame(invited, CAROL)).rejects.toThrow('You were not invited to this game');
+    await expect(joinGame(invited, ALICE)).rejects.toThrow('You cannot join your own game');
+    expect(gameOf(invited)).toMatchObject({ status: 'waiting', blackPlayer: { uid: null } });
+    await joinGame(invited, { ...BOB, email: 'Bob@Example.TEST' });
+    expect(gameOf(invited)).toMatchObject({ status: 'active', blackPlayer: { uid: BOB.uid } });
   });
 
-  test('MATCH-G8 缺口：第 100 個沒有吃子或動兵的半步走完仍不判和，第 101 步才判', async () => {
+  test('MATCH-15 不能邀請自己，也不能用格式錯誤的 email 建局', async () => {
+    await expect(createGame(ALICE, { email: ALICE.email })).rejects.toThrow('You cannot invite yourself');
+    await expect(createGame(ALICE, { email: 'not-an-email' })).rejects.toThrow('Invalid opponent email');
+    expect(readCollection('games')).toHaveLength(0);
+  });
+
+  test('MATCH-16 第 100 個沒有吃子或動兵的半步走完即判和', async () => {
     const quiet = { from: 'a1', to: 'a2', piece: { type: 'rook', color: 'white' } };
     const id = await startGame({
       board: boardOf({ e1: 'K', e8: 'k', a1: 'R', h8: 'r' }),
@@ -207,13 +214,22 @@ describe('對局缺口', () => {
       boardPositions: [],
       currentTurn: 'black',
     });
-    const { white, black } = await openBoth(id);
+    const { black } = await openBoth(id);
     await play(id, black, 'h8', 'h7');
-    expect(gameOf(id)).toMatchObject({ status: 'active' });
-    await play(id, white, 'a1', 'a2');
     await waitFor(() => expect(gameOf(id)).toMatchObject({ status: 'completed', winner: 'draw' }));
   });
 
+  test('MATCH-17 投降的聊天室系統訊息寫出投降方', async () => {
+    const id = await startGame();
+    const { white, black } = await openBoth(id);
+    fireEvent.click(white.ui.getByText('投降'));
+    await waitFor(() => expect(gameOf(id).status).toBe('completed'));
+    const messages = black.container.querySelectorAll('.system-message');
+    expect([...messages].map(({ textContent }) => textContent)).toEqual(['小白 投降了']);
+  });
+});
+
+describe('對局缺口', () => {
   test('MATCH-G9 缺口：每步都把整個棋盤再存進同一份文件，起始棋盤約 2 KB', async () => {
     const id = await startGame();
     const white = await openGamePage(ALICE, id, Game);

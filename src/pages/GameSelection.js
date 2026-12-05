@@ -60,10 +60,7 @@ const GameSelection = () => {
           displayName: currentUser.displayName || '玩家1',
           email: currentUser.email
         },
-        {
-          email: opponentEmail,
-          displayName: '玩家2'
-        },
+        { email: opponentEmail },
         selectedGame
       );
       
@@ -71,7 +68,7 @@ const GameSelection = () => {
       navigate(`/games/${gameId}`);
     } catch (err) {
       console.error('Error creating game:', err);
-      setError('創建遊戲失敗');
+      setError(err.message === 'You cannot invite yourself' ? '不能邀請自己' : '創建遊戲失敗');
     } finally {
       setLoading(false);
     }

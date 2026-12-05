@@ -145,6 +145,21 @@ export const updateDoc = async ({ path }, changes) => {
 
 export const deleteDoc = async ({ path }) => commit(path, null);
 
+/** 交易內的寫入在回呼成功後才套用；回呼丟錯時全部不寫。 */
+export const runTransaction = async (db, run) => {
+  const writes = [];
+  const transaction = {
+    get: async ({ path }) => documentSnapshot(path),
+    update: (ref, changes) => {
+      writes.push(() => updateDoc(ref, changes));
+      return transaction;
+    },
+  };
+  const result = await run(transaction);
+  for (const write of writes) await write();
+  return result;
+};
+
 export const onSnapshot = (target, next) => {
   const listener = { target, next };
   listeners.add(listener);

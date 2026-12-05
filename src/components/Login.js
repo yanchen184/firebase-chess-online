@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 /**
@@ -14,13 +14,15 @@ const Login = () => {
   
   const { login, currentUser, error: authError } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const destination = location.state?.from || '/';
 
   // Redirect if already logged in
   useEffect(() => {
     if (currentUser) {
-      navigate('/', { replace: true });
+      navigate(destination, { replace: true });
     }
-  }, [currentUser, navigate]);
+  }, [currentUser, navigate, destination]);
 
   // Update local error state when auth error changes
   useEffect(() => {
@@ -41,7 +43,7 @@ const Login = () => {
       setError('');
       setLoading(true);
       await login(email, password);
-      navigate('/', { replace: true });
+      navigate(destination, { replace: true });
     } catch (error) {
       // Error is handled by the auth context
     } finally {
@@ -101,6 +103,7 @@ const Login = () => {
             <span className="text-gray-600">Need an account? </span>
             <Link
               to="/register"
+              state={location.state}
               className="text-blue-500 hover:text-blue-700"
             >
               Register

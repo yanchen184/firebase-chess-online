@@ -102,11 +102,16 @@ const GameChat = ({ gameId, game }) => {
         );
       }
       
-      if (message.type === 'draw-offer') {
-        const { player } = message;
+      const playerActions = {
+        'draw-offer': '提出了和棋',
+        'draw-accepted': '接受了和棋',
+        'draw-declined': '拒絕了和棋',
+        resignation: '投降了',
+      };
+      if (playerActions[message.type]) {
         return (
           <div className="system-message">
-            <span className="player-name">{player}</span> 提出了和棋
+            <span className="player-name">{message.player}</span> {playerActions[message.type]}
           </div>
         );
       }

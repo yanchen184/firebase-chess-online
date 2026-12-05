@@ -1,9 +1,8 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 
-// Firebase configuration
-const firebaseConfig = {
+const productionConfig = {
   apiKey: "AIzaSyARLxyx3ZdO9R0FOekKhsh_y9J2Zc3-Iqc",
   authDomain: "choicelight-99618.firebaseapp.com",
   databaseURL: "https://choicelight-99618-default-rtdb.firebaseio.com",
@@ -14,10 +13,24 @@ const firebaseConfig = {
   measurementId: "G-WGWZ8LMS9P",
 };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+// demo- 開頭的 projectId 沒有對應的雲端專案，只能連 emulator。
+const emulatorConfig = {
+  apiKey: 'demo-key',
+  authDomain: 'demo-chess-online.firebaseapp.com',
+  projectId: 'demo-chess-online',
+};
 
-// Initialize services
+const useEmulator = process.env.REACT_APP_FIREBASE_EMULATOR === 'true';
+
+const app = initializeApp(useEmulator ? emulatorConfig : productionConfig);
+
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+if (useEmulator) {
+  const host = process.env.REACT_APP_FIREBASE_EMULATOR_HOST || '127.0.0.1';
+  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
+  connectFirestoreEmulator(db, host, 8080);
+}
+
 export default app;

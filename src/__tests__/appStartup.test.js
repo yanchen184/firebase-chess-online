@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import App from '../App';
 import { AuthProvider } from '../contexts/AuthContext';
-import { GameProvider } from '../contexts/GameContext';
-import { ALICE, BOB, ErrorBoundary, prepareBrowser, settle } from '../testSupport/clients';
-import { signInAs } from '../testSupport/fakeAuth';
-import { readCollection, resetFirestore } from '../testSupport/fakeFirestore';
+import { createGame } from '../services/GameService';
+import { ALICE, BOB, CAROL, prepareBrowser, settle } from '../testSupport/clients';
+import { registerAccounts, signInAs } from '../testSupport/fakeAuth';
+import { readCollection, readDocument, resetFirestore } from '../testSupport/fakeFirestore';
 
 jest.mock('firebase/firestore', () => require('../testSupport/fakeFirestore'));
 jest.mock('firebase/auth', () => require('../testSupport/fakeAuth'));
@@ -13,73 +14,91 @@ jest.mock('../services/firebase', () => ({ auth: {}, db: {} }));
 
 const openApp = (user, path) => {
   signInAs(user);
-  window.history.pushState({}, '', path);
   return render(
-    <AuthProvider>
-      <GameProvider>
+    <MemoryRouter initialEntries={[path]}>
+      <AuthProvider>
         <App />
-      </GameProvider>
-    </AuthProvider>
+      </AuthProvider>
+    </MemoryRouter>
   );
 };
 
-const submitNewGame = async (placeholder, button) => {
-  await settle();
-  fireEvent.change(await screen.findByPlaceholderText(placeholder), { target: { value: BOB.email } });
-  fireEvent.click(screen.getByRole('button', { name: button }));
-  await waitFor(() => expect(readCollection('games')).toHaveLength(1));
+/** 照瀏覽器載入的方式執行 index.js，讓它渲染到 #root。 */
+let bootedRoot = null;
+
+const bootEntry = () => {
+  const root = document.createElement('div');
+  root.id = 'root';
+  document.body.appendChild(root);
+  bootedRoot = root;
+  jest.isolateModules(() => require('../index'));
 };
 
 beforeEach(() => {
   resetFirestore();
   prepareBrowser();
+  registerAccounts([ALICE, BOB, CAROL]);
 });
 
-afterEach(() => window.history.pushState({}, '', '/'));
-
-test('APP-01 排除外層 HashRouter 後，未登入會轉到登入頁', async () => {
-  openApp(null, '/');
-  await waitFor(() => expect(window.location.pathname).toBe('/login'));
+afterEach(() => {
+  bootedRoot?.remove();
+  bootedRoot = null;
+  window.history.pushState({}, '', '/');
+  window.location.hash = '';
 });
 
-test('APP-G1 缺口：依 index.js 的組法啟動時，巢狀 Router 讓整個網站無法顯示', async () => {
+test('APP-01 依 index.js 的組法啟動時，未登入會轉到登入頁', async () => {
   signInAs(null);
-  let entry;
-  jest.spyOn(require('react-dom/client'), 'createRoot').mockReturnValueOnce({
-    render: (element) => {
-      entry = element;
-    },
-  });
-  require('../index');
-  render(<ErrorBoundary>{entry}</ErrorBoundary>);
-  expect(await screen.findByTestId('crash')).toHaveTextContent('You cannot render a <Router> inside another <Router>');
+  bootEntry();
+  expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument();
+  expect(window.location.hash).toBe('#/login');
 });
 
-test('APP-G2 缺口：從儀表板建局後，點進該局是找不到頁面', async () => {
-  openApp(ALICE, '/games');
-  await submitNewGame("Opponent's email", 'Create Game');
-  fireEvent.click(await screen.findByText('View Game'));
-  expect(window.location.pathname).toMatch(/^\/game\//);
-  expect(await screen.findByText(/404/)).toBeInTheDocument();
+test('APP-02 網址在 GitHub Pages 子路徑時，首頁照常顯示', async () => {
+  signInAs(ALICE);
+  window.history.pushState({}, '', '/firebase-chess-online/');
+  bootEntry();
+  expect(await screen.findByRole('heading', { name: '我的對局' })).toBeInTheDocument();
+  expect(screen.queryByText(/404/)).toBeNull();
 });
 
-test('APP-G3 缺口：從選擇遊戲頁建局後，受邀者打開該局也沒有加入的按鈕', async () => {
-  const { unmount } = openApp(ALICE, '/games/new');
-  await submitNewGame(/./, '創建遊戲');
-  await waitFor(() => expect(window.location.pathname).toMatch(/^\/chess\//));
-  const path = window.location.pathname;
-  await settle();
+test('APP-03 從儀表板建局後進入該局，儀表板也列出這一局', async () => {
+  const { unmount } = openApp(ALICE, '/games');
+  fireEvent.click(await screen.findByRole('link', { name: '建立新對局' }));
+  fireEvent.change(await screen.findByPlaceholderText(/./), { target: { value: BOB.email } });
+  fireEvent.click(screen.getByRole('button', { name: '創建遊戲' }));
+  await waitFor(() => expect(readCollection('games')).toHaveLength(1));
+  expect(await screen.findByText(`等待 ${BOB.email} 加入，可把本頁網址傳給對方`)).toBeInTheDocument();
   unmount();
-  const guest = openApp(BOB, path);
-  expect(await screen.findByText('遊戲結束')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /加入|join/i })).toBeNull();
-  expect(readCollection('games')[0].status).toBe('waiting');
-  expect(guest.unmount).toThrow('cleanup is not a function');
+
+  openApp(ALICE, '/games');
+  expect(await screen.findByTestId('game-card')).toHaveTextContent('等待加入');
 });
 
-test('APP-G4 缺口：網址在 GitHub Pages 子路徑時，首頁被當成找不到頁面', async () => {
-  openApp(null, '/firebase-chess-online/');
-  expect(await screen.findByText(/404/)).toBeInTheDocument();
+test('APP-04 受邀者從邀請卡片進入後可加入，加入後對局開始', async () => {
+  const id = await createGame(ALICE, BOB);
+  openApp(BOB, '/games');
+  fireEvent.click(await screen.findByRole('link', { name: '查看並加入' }));
+  fireEvent.click(await screen.findByRole('button', { name: '加入對局' }));
+  await waitFor(() => expect(readDocument(`games/${id}`)).toMatchObject({ status: 'active', blackPlayer: { uid: BOB.uid } }));
+  await settle();
+});
+
+test('APP-05 未受邀的人打開等待中的對局，看不到加入按鈕', async () => {
+  const id = await createGame(ALICE, BOB);
+  openApp(CAROL, `/chess/${id}`);
+  expect(await screen.findByText('等待受邀玩家加入')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '加入對局' })).toBeNull();
+});
+
+test('APP-06 未登入打開對局連結，登入後回到同一局', async () => {
+  const id = await createGame(ALICE, BOB);
+  openApp(null, `/games/${id}`);
+  await screen.findByRole('heading', { name: 'Login' });
+  fireEvent.change(screen.getByLabelText(/email/i), { target: { value: BOB.email } });
+  fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secret123' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+  expect(await screen.findByRole('button', { name: '加入對局' })).toBeInTheDocument();
 });
 
 test('APP-G5 缺口：個人資料頁按更新後，成功與失敗訊息都沒有', async () => {

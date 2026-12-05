@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isParticipant(game) {
+      return signedIn() && (game.player1.uid == request.auth.uid || game.player2.uid == request.auth.uid);
+    }
+
+    function isInvitedJoin() {
+      return signedIn()
+        && resource.data.status == 'waiting'
+        && resource.data.player1.uid != request.auth.uid
+        && request.auth.token.email.lower() == resource.data.invitedEmail
+        && request.resource.data.status == 'active'
+        && request.resource.data.player2.uid == request.auth.uid;
+    }
+
+    match /games/{gameId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.player1.uid == request.auth.uid;
+      allow update: if isParticipant(resource.data) || isInvitedJoin();
+
+      match /messages/{messageId} {
+        allow read: if signedIn();
+        allow create: if signedIn();
+      }
+
+      match /spectators/{userId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == userId;
+      }
+    }
+  }
+}
