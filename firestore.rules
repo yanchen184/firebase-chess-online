@@ -31,17 +31,38 @@ service cloud.firestore {
         && game.remainingGuesses == 10;
     }
 
+    // 對局中的西洋棋：玩家身分與建局資料不可改，終局後不可再改。
+    function isChessPlayUpdate() {
+      return resource.data.get('gameType', 'chess') != '1a2b'
+        && isParticipant(resource.data)
+        && resource.data.status == 'active'
+        && request.resource.data.status in ['active', 'completed']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'board', 'currentTurn', 'lastMove', 'moves', 'notation', 'boardPositions',
+          'drawOfferBy', 'status', 'winner', 'winReason', 'updatedAt'
+        ]);
+    }
+
+    // 一般訊息只能用自己的 uid；系統訊息只有該局玩家能寫。
+    function isValidMessage(gameId, message) {
+      return signedIn() && (
+        (message.get('isSystem', false) == false && message.uid == request.auth.uid)
+        || (message.isSystem == true && isParticipant(get(/databases/$(database)/documents/games/$(gameId)).data))
+      );
+    }
+
     match /games/{gameId} {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.player1.uid == request.auth.uid
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.player2.uid == null
         && (request.resource.data.get('gameType', 'chess') != '1a2b' || isValidNumberGuessCreate(request.resource.data));
-      allow update: if isInvitedJoin()
-        || (resource.data.get('gameType', 'chess') != '1a2b' && isParticipant(resource.data));
+      allow update: if isInvitedJoin() || isChessPlayUpdate();
 
       match /messages/{messageId} {
         allow read: if signedIn();
-        allow create: if signedIn();
+        allow create: if isValidMessage(gameId, request.resource.data);
       }
 
       match /spectators/{userId} {

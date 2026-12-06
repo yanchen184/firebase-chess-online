@@ -53,6 +53,20 @@
 - **WHEN** 在 emulator 上執行 `e2e/two_player_match.py`
 - **THEN** 桌機與 iPhone 13 尺寸兩個瀏覽器從註冊、建局、受邀者加入前身分、加入、重新整理重連、手機聊天版面下到將死，再以 375px 手機玩一局 1A2B 到分出勝負，十五個檢查全部通過
 
+### Requirement: 資料庫規則
+
+`firestore.rules` SHALL 只讓建局者以等待狀態建局，只讓該局玩家在對局進行中更新棋局欄位，並禁止冒用他人身分發訊息。
+
+#### Scenario: 西洋棋對局寫入（RULES-01）
+
+- **WHEN** 在 emulator 上執行 `node e2e/rules_check.mjs`，以三個帳號直接呼叫 Firestore REST
+- **THEN** 建立已指定對手且為 active 的對局、玩家改玩家身分欄位、第三人更新、終局後改勝方都回 403；建立等待中的對局、受邀者加入、玩家寫入棋步與投降回 200
+
+#### Scenario: 聊天訊息寫入（RULES-02）
+
+- **WHEN** 同一支腳本寫入對局訊息
+- **THEN** 用他人 uid 的一般訊息與非玩家寫的系統訊息回 403；用自己 uid 的訊息與玩家寫的系統訊息回 200
+
 ### Requirement: 個人資料
 
 系統 SHALL 在個人資料頁更新顯示名稱，並顯示結果。
@@ -64,7 +78,7 @@
 
 ## Evidence and limits
 
-測試檔：`src/__tests__/appStartup.test.js`、`e2e/two_player_match.py`。
+測試檔：`src/__tests__/appStartup.test.js`、`e2e/two_player_match.py`、`e2e/rules_check.mjs`（28 項，含 1A2B 的 `gameSecrets` 與 `guess1A2B` 檢查）。
 
 | 編號 | 條件 | 狀態 |
 |---|---|---|
@@ -76,10 +90,12 @@
 | APP-06 | 登入後回到原頁 | 通過 |
 | APP-07 | 更新個人資料 | 通過 |
 | E2E-01 | 兩人對局 E2E | 通過（2026-12-06，本機 emulator） |
+| RULES-01 | 西洋棋對局寫入 | 通過（2026-12-06，本機 emulator；修改前的規則有 3 項回 200） |
+| RULES-02 | 聊天訊息寫入 | 通過（2026-12-06，本機 emulator；修改前的規則有 2 項回 200） |
 
 
 讀碼得出、未實測：
 
 - 推送到 `main` 會自動建置並發佈到 `gh-pages`，過程不跑測試；workflow 使用 Node 16 與 `npm install`。
-- `firestore.rules` 與 `functions/` 只在 emulator 載入，未部署；部署 Cloud Functions 需要 Blaze（付費）方案。正式專案的規則仍無法確認。規則只檢查參與者與受邀者，不驗證棋步合法性。
+- `firestore.rules` 與 `functions/` 只在 emulator 載入，未部署；部署 Cloud Functions 需要 Blaze（付費）方案。正式專案的規則仍無法確認。規則不驗證棋步合法性與勝負：對局中的玩家仍可直接寫入任意盤面或宣告自己獲勝。
 - 沒有畫面連到 `/profile`。

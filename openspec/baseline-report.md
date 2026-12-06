@@ -23,7 +23,8 @@
 | 文件大小 | ✅ `boardPositions` 改存局面鍵，每步約 75 bytes（MATCH-18，原 MATCH-G9）；三次重複可在線上對局觸發（MATCH-19） |
 | 個人資料 | ✅ 更新後顯示成功或失敗訊息（APP-07，原 APP-G5） |
 | 1A2B 對局頁 | ✅ 不再崩潰，可提交猜測，聊天室顯示猜測結果（GUESS-05，原 GUESS-G1）；輸入框只在自己回合可用，等待、終局文字依觀看者顯示，375px 手機無水平捲動，玩家不列為觀眾（GUESS-08 到 GUESS-12） |
-| 1A2B 答案 | ✅ Cloud Function `guess1A2B` 產生並保存答案於 `gameSecrets`，客戶端讀寫一律被 rules 拒絕，終局才寫回對局文件；舊對局的明文答案在第一次猜測時搬移（GUESS-06、GUESS-07，原 GUESS-G2）；emulator REST 檢查 16 項通過 |
+| 1A2B 答案 | ✅ Cloud Function `guess1A2B` 產生並保存答案於 `gameSecrets`，客戶端讀寫一律被 rules 拒絕，終局才寫回對局文件；舊對局的明文答案在第一次猜測時搬移（GUESS-06、GUESS-07，原 GUESS-G2）；emulator REST 檢查（`e2e/rules_check.mjs`）28 項通過 |
+| 西洋棋與聊天寫入 | ✅ rules 只准建局者以等待狀態建局、該局玩家在進行中更新棋局欄位，禁止改玩家身分、終局後改勝負、冒用他人 uid 發訊息與非玩家寫系統訊息（RULES-01、RULES-02）；修改前的規則對其中 5 項回 200 |
 | 舊存檔與升變 | ✅ 舊版 `{ board, enPassantTarget }` 的 `boardPositions` 可繼續走棋並延續三次重複計數（RULE-13、MATCH-22）；服務層拒絕升為王、兵或其他字串（MATCH-23 到 MATCH-25） |
 | 兩人 E2E | ✅ 桌機 1280×900 與 iPhone 13 兩個瀏覽器在 emulator 從註冊下到將死，再以 375px 手機玩一局 1A2B，15 項檢查通過，含受邀者身分、重新整理後重連、不合法棋步不寫入、手機聊天不遮棋盤、手機無水平捲動 |
 | 資料庫 | ✅ emulator REST 查詢對局文件：`status` completed、`winReason` Checkmate、`boardPositions` 為局面鍵字串 |

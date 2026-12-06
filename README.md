@@ -277,6 +277,11 @@ REACT_APP_FIREBASE_EMULATOR=true BROWSER=none PORT=3456 npx react-scripts start
 python e2e/two_player_match.py e2e-output
 ```
 
+5. 資料庫規則檢查（直接呼叫 emulator 的 Firestore REST 與 `guess1A2B`，28 項）
+```bash
+node e2e/rules_check.mjs
+```
+
 ## 部署
 
 推上 `main` 由 `.github/workflows/deploy.yml` 建置並發佈到 `gh-pages` 分支。
