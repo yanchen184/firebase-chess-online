@@ -37,6 +37,15 @@ export const signInWithEmailAndPassword = async (auth, email) => {
   notify();
   return { user };
 };
+/** fakeFunctions 的 lobbyLogin 發的 token 是「custom:<使用者 JSON>」。 */
+export const signInWithCustomToken = async (auth, token) => {
+  if (typeof token !== 'string' || !token.startsWith('custom:')) {
+    throw Object.assign(new Error('auth/invalid-custom-token'), { code: 'auth/invalid-custom-token' });
+  }
+  user = JSON.parse(token.slice('custom:'.length));
+  notify();
+  return { user };
+};
 export const signOut = async () => {
   user = null;
   notify();

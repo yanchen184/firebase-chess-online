@@ -1,0 +1,63 @@
+# 大廳帳號
+
+## Purpose
+
+規定西洋棋如何以遊戲王大廳帳號登入。程式基準為分支 `yanchen184/chess-lobby-sso`（以 `yanchen184/fix-chess-online-match` 為基礎）。本檔描述目前行為。LOBBY-01～06 對應 `src/__tests__/lobbyLogin.test.js`，票證檢查對應 `functions/lobbyLogin.test.js`，實際瀏覽器驗證紀錄見 `docs/lobby-sso.md`。
+
+## Requirements
+
+### Requirement: 大廳登入入口
+
+系統 SHALL 在登入頁提供大廳帳號入口，並保留原本的 email／密碼登入（`src/components/Login.js:24`）。
+
+#### Scenario: 已登入大廳（LOBBY-01）
+
+- **WHEN** 瀏覽器已有大廳 session，使用者按「以大廳帳號「<名稱>」進入」
+- **THEN** 以 uid `lobby-<大廳帳號 id>` 登入並進到「我的對局」
+
+#### Scenario: 未登入大廳（LOBBY-02）
+
+- **WHEN** 瀏覽器沒有大廳 session
+- **THEN** 登入頁顯示「用遊戲王大廳帳號登入」，按下後前往大廳登入頁
+
+#### Scenario: 連不上大廳（LOBBY-03）
+
+- **WHEN** 大廳 SDK 載入失敗
+- **THEN** 大廳按鈕停用，email／密碼登入照常可用
+
+### Requirement: 伺服器驗證票證
+
+系統 SHALL 只在 Cloud Function `lobbyLogin` 驗過大廳票證後，才發 Firebase custom token（`functions/lobbyLogin.js`、`functions/lobbyAuth.js`）。
+
+#### Scenario: 合法票證（LOBBY-07）
+
+- **WHEN** 票證以大廳 JWKS 的 ES256 金鑰簽章，`iss` 等於 `LOBBY_ORIGIN`、`aud` 含 `chess`，且 `exp` 未早於現在超過 30 秒
+- **THEN** 系統建立或取用 uid `lobby-<大廳帳號 id>` 的帳號，顯示名稱與 email 取自票證，並回傳 custom token
+
+#### Scenario: 錯票（LOBBY-04）
+
+- **WHEN** 票證的 `aud` 不含 `chess`、簽章不符或已過期
+- **THEN** 拒絕登入，畫面顯示「大廳帳號登入失敗：<原因>」（例如「票證不是給這款遊戲的」「票證簽章無效」「票證已過期」），不建立帳號
+
+#### Scenario: email 已被其他帳號使用（LOBBY-05）
+
+- **WHEN** 票證的 email 已屬於西洋棋另一個帳號
+- **THEN** 系統建立不含 email 的 `lobby-<id>` 帳號並登入，兩個帳號不合併
+
+### Requirement: 大廳帳號參與對局
+
+系統 SHALL 讓大廳帳號以 Firebase 身分適用與一般帳號相同的 Firestore 規則。
+
+#### Scenario: 受邀加入（LOBBY-08）
+
+- **WHEN** 對局邀請的 email 與大廳帳號的 email 相同
+- **THEN** 大廳帳號可加入並走棋，走棋紀錄的 `playerId` 為 `lobby-<id>`
+
+### Requirement: 登出
+
+系統 SHALL 在大廳帳號登出西洋棋時一併登出大廳（`src/contexts/AuthContext.js:106`）。
+
+#### Scenario: 登出（LOBBY-06）
+
+- **WHEN** uid 以 `lobby-` 開頭的使用者登出
+- **THEN** 回到登入頁，大廳 session 一併清除；大廳登出失敗只記錄錯誤，不阻擋西洋棋登出；密碼帳號登出不呼叫大廳
