@@ -2,7 +2,7 @@
 
 ## Purpose
 
-規定西洋棋如何以遊戲王大廳帳號登入。程式基準為分支 `yanchen184/chess-lobby-sso`（以 `yanchen184/fix-chess-online-match` 為基礎）。本檔描述目前行為。LOBBY-01～06 對應 `src/__tests__/lobbyLogin.test.js`，票證檢查對應 `functions/lobbyLogin.test.js`，實際瀏覽器驗證紀錄見 `docs/lobby-sso.md`。
+規定西洋棋如何以遊戲王大廳帳號登入。程式基準為分支 `yanchen184/chess-lobby-sso`（以 `yanchen184/fix-chess-online-match` 為基礎）。本檔描述目前行為。LOBBY-01～06 對應 `src/__tests__/lobbyLogin.test.js`，LOBBY-09～13 對應 `src/__tests__/lobbyInvite.test.js`，票證檢查對應 `functions/lobbyLogin.test.js`，實際瀏覽器驗證紀錄見 `docs/lobby-sso.md`。
 
 ## Requirements
 
@@ -32,7 +32,17 @@
 #### Scenario: 合法票證（LOBBY-07）
 
 - **WHEN** 票證以大廳 JWKS 的 ES256 金鑰簽章，`iss` 等於 `LOBBY_ORIGIN`、`aud` 含 `chess`，且 `exp` 未早於現在超過 30 秒
-- **THEN** 系統建立或取用 uid `lobby-<大廳帳號 id>` 的帳號，顯示名稱與 email 取自票證，並回傳 custom token
+- **THEN** 系統建立或取用 uid `lobby-<大廳帳號 id>` 的帳號，顯示名稱取自票證，並回傳 custom token
+
+#### Scenario: 票證 email 未驗證
+
+- **WHEN** 票證的 `email_verified` 不是布林值 `true`（缺欄位、`false`、字串 `'true'`、數字 `1`）
+- **THEN** 新建的 `lobby-<id>` 帳號不帶 email（`functions/lobbyLogin.js`）；目前遊戲王大廳不驗證 email、票證不帶 `email_verified`，所以大廳帳號一律沒有 email
+
+#### Scenario: 票證 email 已驗證
+
+- **WHEN** 票證 `email_verified` 為 `true` 且 email 未被其他帳號使用
+- **THEN** 新建的帳號帶該 email 並標記 `emailVerified: true`
 
 #### Scenario: 錯票（LOBBY-04）
 
@@ -41,17 +51,37 @@
 
 #### Scenario: email 已被其他帳號使用（LOBBY-05）
 
-- **WHEN** 票證的 email 已屬於西洋棋另一個帳號
+- **WHEN** 票證已驗證的 email 已屬於西洋棋另一個帳號
 - **THEN** 系統建立不含 email 的 `lobby-<id>` 帳號並登入，兩個帳號不合併
 
 ### Requirement: 大廳帳號參與對局
 
-系統 SHALL 讓大廳帳號以 Firebase 身分適用與一般帳號相同的 Firestore 規則。
+系統 SHALL 讓大廳帳號以 Firebase 身分適用與一般帳號相同的 Firestore 規則，且邀請比對只信任可信的 email。
 
-#### Scenario: 受邀加入（LOBBY-08）
+#### Scenario: 可信 email（LOBBY-12）
 
-- **WHEN** 對局邀請的 email 與大廳帳號的 email 相同
-- **THEN** 大廳帳號可加入並走棋，走棋紀錄的 `playerId` 為 `lobby-<id>`
+- **WHEN** 判斷登入者的 email 能否用來比對 `invitedEmail`
+- **THEN** 只有 `sign_in_provider` 為 `password` 或 `email_verified` 為 `true` 的 token 算可信（`firestore.rules` 的 `trustedEmail()`，前端 `trustedEmailOf`）；大廳 custom token 即使帶 email 也不算
+
+#### Scenario: 冒用 email 的大廳帳號（LOBBY-09）
+
+- **WHEN** 有人用別人的 email 註冊大廳並以大廳帳號進入西洋棋，而對局邀請的是那個 email
+- **THEN** 「我的對局」看不到這個邀請，對局頁沒有「加入對局」，直接寫入 Firestore 被規則拒絕（`PERMISSION_DENIED`）；email 本人以密碼帳號仍可加入
+
+#### Scenario: 以玩家代碼受邀（LOBBY-08、LOBBY-10）
+
+- **WHEN** 建局者在「對手 email 或玩家代碼」填入大廳玩家在「我的對局」看到的玩家代碼 `lobby-<id>`
+- **THEN** 對局存成 `invitedUid`，只有該 uid 能在「我的對局」看到邀請並加入、走棋，走棋紀錄的 `playerId` 為 `lobby-<id>`；其他人沒有加入按鈕
+
+#### Scenario: 玩家代碼檢查（LOBBY-11）
+
+- **WHEN** 建局者填自己的玩家代碼或不合法的代碼
+- **THEN** 拒絕建局；規則也拒絕 `invitedUid` 等於建局者 uid 的對局；建局者等待時看到「等待 玩家代碼 <代碼> 加入」
+
+#### Scenario: 邀請欄位判讀（LOBBY-13）
+
+- **WHEN** 建局者送出邀請欄位
+- **THEN** 內容含 `@` 視為 email（轉小寫），否則視為玩家代碼
 
 ### Requirement: 登出
 

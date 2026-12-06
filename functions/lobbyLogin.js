@@ -14,14 +14,17 @@ class LobbyLoginError extends Error {
   }
 }
 
-async function ensureUser(auth, uid, { name, email }) {
+// 大廳目前不驗證 email，票證沒有 email_verified: true 時不把 email 寫進 Firebase 帳號，
+// 否則任何人都能用別人的 email 註冊大廳，拿到帶那個 email 的 Firebase 身分。
+async function ensureUser(auth, uid, { name, email, emailVerified }) {
   try {
     return await auth.getUser(uid);
   } catch (error) {
     if (error.code !== 'auth/user-not-found') throw error;
   }
+  if (!email || !emailVerified) return auth.createUser({ uid, displayName: name });
   try {
-    return await auth.createUser({ uid, displayName: name, ...(email ? { email } : {}) });
+    return await auth.createUser({ uid, displayName: name, email, emailVerified: true });
   } catch (error) {
     if (error.code !== 'auth/email-already-exists') throw error;
     return auth.createUser({ uid, displayName: name });
@@ -30,7 +33,7 @@ async function ensureUser(auth, uid, { name, email }) {
 
 /**
  * @param {{ ticket?: unknown }} data
- * @param {{ verifier: { verify: (ticket: string) => Promise<{ id: string, name: string, email: string | null }> }, auth: object }} deps
+ * @param {{ verifier: { verify: (ticket: string) => Promise<{ id: string, name: string, email: string | null, emailVerified: boolean }> }, auth: object }} deps
  * @returns {Promise<{ token: string, uid: string }>}
  */
 async function lobbyLogin(data, { verifier, auth }) {

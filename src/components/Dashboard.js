@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { getGamesForUser, normalizeEmail } from '../services/GameService';
+import { getGamesForUser, isInvitedPlayer } from '../services/GameService';
 
 const STATUS_LABELS = {
   waiting: '等待加入',
@@ -55,6 +55,11 @@ const Dashboard = () => {
         </Link>
       </div>
 
+      <p className="text-sm text-gray-600 mb-4">
+        我的玩家代碼：<code className="bg-gray-100 px-1 rounded select-all" data-testid="player-code">{currentUser.uid}</code>
+        <span className="ml-2">（對方可用它邀請你）</span>
+      </p>
+
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4" role="alert">
           {error}
@@ -92,8 +97,7 @@ const GameSection = ({ title, empty, games, currentUser }) => (
 const GameCard = ({ game, currentUser }) => {
   const isCreator = game.player1?.uid === currentUser.uid;
   const opponent = isCreator ? game.player2 : game.player1;
-  const isInvitation = game.status === 'waiting' && !isCreator &&
-    game.invitedEmail === normalizeEmail(currentUser.email);
+  const isInvitation = game.status === 'waiting' && !isCreator && isInvitedPlayer(game, currentUser);
   const action = isInvitation ? '查看並加入' : game.status === 'active' ? '進入對局' : '查看對局';
 
   return (

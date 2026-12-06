@@ -64,13 +64,36 @@ async function verifierFor(keys) {
   return { verify: (ticket) => verifyTicket(ticket, { issuer: ISSUER, audience: 'chess', keys: async () => keys.jwks }) };
 }
 
-test('有效票證：建立 lobby-<id> 帳號並回傳自訂 token', async () => {
+test('有效票證、email 未驗證：建立不含 email 的 lobby-<id> 帳號並回傳自訂 token', async () => {
   const keys = await makeKeys();
   const auth = fakeAdminAuth();
   const result = await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload()) }, { verifier: await verifierFor(keys), auth });
   assert.equal(result.uid, 'lobby-user-123');
   assert.equal(result.token, 'token:lobby-user-123:{"lobby":true}');
-  assert.deepEqual(auth.created, [{ uid: 'lobby-user-123', displayName: '王小明', email: 'ming@example.com' }]);
+  assert.deepEqual(auth.created, [{ uid: 'lobby-user-123', displayName: '王小明' }]);
+});
+
+test('票證 email_verified 為 true：寫入 email 並標記已驗證', async () => {
+  const keys = await makeKeys();
+  const auth = fakeAdminAuth();
+  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: true })) }, { verifier: await verifierFor(keys), auth });
+  assert.deepEqual(auth.created, [{ uid: 'lobby-user-123', displayName: '王小明', email: 'ming@example.com', emailVerified: true }]);
+});
+
+for (const value of [false, 'true', 1, null]) {
+  test(`票證 email_verified 為 ${JSON.stringify(value)}：視為未驗證，不寫入 email`, async () => {
+    const keys = await makeKeys();
+    const auth = fakeAdminAuth();
+    await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: value })) }, { verifier: await verifierFor(keys), auth });
+    assert.deepEqual(auth.created, [{ uid: 'lobby-user-123', displayName: '王小明' }]);
+  });
+}
+
+test('冒用他人 email 的大廳帳號：Firebase 帳號不帶該 email', async () => {
+  const keys = await makeKeys();
+  const auth = fakeAdminAuth();
+  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ sub: 'mallory', email: 'victim@example.com' })) }, { verifier: await verifierFor(keys), auth });
+  assert.deepEqual(auth.created, [{ uid: 'lobby-mallory', displayName: '王小明' }]);
 });
 
 test('既有帳號：不重建、不改顯示名稱', async () => {
@@ -81,10 +104,10 @@ test('既有帳號：不重建、不改顯示名稱', async () => {
   assert.equal(auth.users.get('lobby-user-123').displayName, '自訂暱稱');
 });
 
-test('email 已被密碼帳號使用：改建無 email 的大廳帳號', async () => {
+test('已驗證的 email 已被密碼帳號使用：改建無 email 的大廳帳號', async () => {
   const keys = await makeKeys();
   const auth = fakeAdminAuth([], ['ming@example.com']);
-  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload()) }, { verifier: await verifierFor(keys), auth });
+  await lobbyLogin({ ticket: await sign(keys.privateKey, basePayload({ email_verified: true })) }, { verifier: await verifierFor(keys), auth });
   assert.deepEqual(auth.created, [{ uid: 'lobby-user-123', displayName: '王小明' }]);
 });
 
@@ -143,5 +166,9 @@ test('createLobbyVerifier 以 origin 當簽發者並去掉結尾斜線', async (
   });
   assert.equal(verifier.issuer, ISSUER);
   const account = await verifier.verify(await sign(keys.privateKey, basePayload()));
-  assert.deepEqual(account, { id: 'user-123', name: '王小明', email: 'ming@example.com' });
+  assert.deepEqual(account, { id: 'user-123', name: '王小明', email: 'ming@example.com', emailVerified: false });
+  const verified = await verifier.verify(await sign(keys.privateKey, basePayload({ email_verified: true })));
+  assert.equal(verified.emailVerified, true);
+  const noEmail = await verifier.verify(await sign(keys.privateKey, basePayload({ email: '', email_verified: true })));
+  assert.deepEqual(noEmail, { id: 'user-123', name: '王小明', email: null, emailVerified: false });
 });

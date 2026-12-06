@@ -37,7 +37,7 @@ function decodeJson(segment) {
 /**
  * @param {string} ticket
  * @param {{ issuer: string, audience: string, keys: () => Promise<object[]>, nowSeconds?: () => number }} options
- * @returns {Promise<{ id: string, name: string, email: string | null }>}
+ * @returns {Promise<{ id: string, name: string, email: string | null, emailVerified: boolean }>}
  */
 async function verifyTicket(ticket, options) {
   if (typeof ticket !== 'string' || ticket.length > MAX_TICKET_LENGTH || !TICKET_PATTERN.test(ticket)) {
@@ -70,7 +70,7 @@ async function verifyTicket(ticket, options) {
 
   const name = typeof payload.name === 'string' && payload.name.trim() !== '' ? payload.name.trim() : DEFAULT_NAME;
   const email = typeof payload.email === 'string' && payload.email.trim() !== '' ? payload.email.trim().toLowerCase() : null;
-  return { id: payload.sub, name, email };
+  return { id: payload.sub, name, email, emailVerified: email !== null && payload.email_verified === true };
 }
 
 /** 取大廳公鑰並快取 10 分鐘；取不到時丟出 TicketError。 */

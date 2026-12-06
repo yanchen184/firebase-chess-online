@@ -41,8 +41,9 @@ test('LOBBY-01 已登入大廳：一鍵以大廳帳號進入，建立 lobby-<id>
   openLogin();
   fireEvent.click(await screen.findByRole('button', { name: '以大廳帳號「王小明」進入' }));
   expect(await screen.findByRole('heading', { name: '我的對局' })).toBeInTheDocument();
-  expect(readSignedInUser()).toEqual({ uid: 'lobby-u-ming', displayName: '王小明', email: 'ming@example.test' });
-  expect(readAdminUsers()).toEqual([{ uid: 'lobby-u-ming', displayName: '王小明', email: 'ming@example.test' }]);
+  // 大廳不驗證 email，票證沒有 email_verified: true，Firebase 帳號不帶 email。
+  expect(readSignedInUser()).toEqual({ uid: 'lobby-u-ming', displayName: '王小明', email: null });
+  expect(readAdminUsers()).toEqual([{ uid: 'lobby-u-ming', displayName: '王小明' }]);
 });
 
 test('LOBBY-02 未登入大廳：按鈕轉到大廳登入頁', async () => {

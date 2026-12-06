@@ -10,6 +10,7 @@ import {
   serverTimestamp 
 } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isInvitedPlayer } from '../services/GameService';
 import { useAuth } from '../contexts/AuthContext';
 import '../styles/SpectatorsList.css';
 
@@ -59,8 +60,7 @@ const SpectatorsList = ({ gameId, game }) => {
       .some((player) => player?.uid === currentUser.uid)
   );
   const isPendingInvitee = Boolean(
-    currentUser && game && game.status === 'waiting' && game.invitedEmail &&
-    (currentUser.email || '').toLowerCase() === game.invitedEmail
+    currentUser && game && game.status === 'waiting' && isInvitedPlayer(game, currentUser)
   );
   const isParticipant = isPlayer || isPendingInvitee;
   const hasGame = Boolean(game);

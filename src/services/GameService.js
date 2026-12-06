@@ -28,31 +28,78 @@ import {
   PROMOTION_PIECES
 } from '../utils/chess';
 import { toAlgebraic } from '../utils/chess/notation';
+import { isLobbyUser } from '../lobby';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 export const normalizeEmail = (email) => (email || '').trim().toLowerCase();
 
 /**
- * Create a new game. Player 1 plays white; player 2 is invited by email and joins later.
+ * 能拿來比對邀請的 email：大廳帳號的 email 沒經過驗證，除非 Firebase 標記為已驗證，否則不算。
+ * 與 firestore.rules 的 trustedEmail() 對應。
+ * @param {{uid: string, email?: string|null, emailVerified?: boolean}} user
+ * @returns {string} 正規化後的 email，不可信時回空字串
+ */
+export const trustedEmailOf = (user) => {
+  const email = normalizeEmail(user?.email);
+  if (!email) return '';
+  return isLobbyUser(user) && user.emailVerified !== true ? '' : email;
+};
+
+/**
+ * 把邀請欄位的輸入拆成 email 或玩家代碼（Firebase uid）。
+ * @param {string} input
+ * @returns {{invitedEmail: string|null, invitedUid: string|null}}
+ */
+export const parseInvite = (input) => {
+  const value = (input || '').trim();
+  if (value.includes('@')) {
+    const email = normalizeEmail(value);
+    if (!EMAIL_PATTERN.test(email)) throw new Error('Invalid opponent email');
+    return { invitedEmail: email, invitedUid: null };
+  }
+  if (!UID_PATTERN.test(value)) throw new Error('Invalid opponent');
+  return { invitedEmail: null, invitedUid: value };
+};
+
+/** 等待畫面上受邀者的稱呼。 */
+export const inviteeLabel = (game) =>
+  game.invitedEmail || (game.invitedUid ? `玩家代碼 ${game.invitedUid}` : '受邀玩家');
+
+/** 使用者是否為這局等待中的受邀者：玩家代碼相符，或可信的 email 相符。 */
+export const isInvitedPlayer = (game, user) => {
+  if (!game || !user) return false;
+  if (game.invitedUid) return game.invitedUid === user.uid;
+  const email = trustedEmailOf(user);
+  return Boolean(email && game.invitedEmail && email === game.invitedEmail);
+};
+
+/**
+ * Create a new game. Player 1 plays white; player 2 is invited by email or player code and joins later.
  * @param {{uid: string, displayName: string, email?: string}} player1 - The creator
- * @param {{email: string, displayName?: string}} player2 - The invited opponent
+ * @param {{email?: string, uid?: string, displayName?: string}} player2 - The invited opponent; email wins when both are given
  * @param {'chess'|'1a2b'} gameType
  * @returns {Promise<string>} The new game ID
  */
 export const createGame = async (player1, player2, gameType = 'chess') => {
-  const invitedEmail = normalizeEmail(player2.email);
-  if (!EMAIL_PATTERN.test(invitedEmail)) {
+  const invitedUid = !player2.email && player2.uid ? String(player2.uid).trim() : null;
+  const invitedEmail = invitedUid ? null : normalizeEmail(player2.email);
+  if (invitedUid && !UID_PATTERN.test(invitedUid)) {
+    throw new Error('Invalid opponent');
+  }
+  if (!invitedUid && !EMAIL_PATTERN.test(invitedEmail)) {
     throw new Error('Invalid opponent email');
   }
-  if (invitedEmail === normalizeEmail(player1.email)) {
+  if (invitedUid === player1.uid || (invitedEmail && invitedEmail === normalizeEmail(player1.email))) {
     throw new Error('You cannot invite yourself');
   }
-  const opponentName = player2.displayName || invitedEmail;
+  const opponentName = player2.displayName || invitedEmail || `玩家 ${invitedUid}`;
 
   let gameData = {
     gameType,
     invitedEmail,
+    invitedUid,
     player1: {
       uid: player1.uid,
       displayName: player1.displayName,
@@ -129,10 +176,12 @@ const toMillis = (timestamp) => timestamp?.toMillis?.() ?? 0;
  */
 export const getGamesForUser = async (user) => {
   const games = collection(db, 'games');
+  const email = trustedEmailOf(user);
   const snapshots = await Promise.all([
     getDocs(query(games, where('player1.uid', '==', user.uid))),
     getDocs(query(games, where('player2.uid', '==', user.uid))),
-    getDocs(query(games, where('invitedEmail', '==', normalizeEmail(user.email))))
+    getDocs(query(games, where('invitedUid', '==', user.uid))),
+    ...(email ? [getDocs(query(games, where('invitedEmail', '==', email)))] : [])
   ]);
   const byId = new Map();
   snapshots.forEach((snapshot) =>
@@ -161,14 +210,14 @@ export const joinGame = async (gameId, player) => {
     if (game.player1.uid === player.uid) {
       throw new Error('You cannot join your own game');
     }
-    if (normalizeEmail(player.email) !== game.invitedEmail) {
+    if (!isInvitedPlayer(game, player)) {
       throw new Error('You were not invited to this game');
     }
 
     const joined = {
       uid: player.uid,
       displayName: player.displayName,
-      email: game.invitedEmail
+      email: game.invitedEmail || null
     };
     const updates = {
       status: 'active',
