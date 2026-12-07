@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { getGamesForUser, isInvitedPlayer } from '../services/GameService';
+import { openRealtime } from '../api';
+import { listGames, isInvitedPlayer } from '../services/GameService';
 
 const STATUS_LABELS = {
   waiting: '等待加入',
@@ -24,17 +25,22 @@ const Dashboard = () => {
   const loadGames = useCallback(async () => {
     try {
       setError('');
-      setGames(await getGamesForUser(currentUser));
+      setGames(await listGames());
     } catch (err) {
-      console.error('Error loading games:', err);
-      setError('無法載入對局列表');
+      setError(`無法載入對局列表：${err.message}`);
     } finally {
       setLoading(false);
     }
-  }, [currentUser]);
+  }, []);
 
+  // 有人邀請、加入或走棋時伺服器推 games-changed，重新讀一次列表
   useEffect(() => {
     loadGames();
+    return openRealtime({
+      onMessage: (message) => {
+        if (message.type === 'games-changed') loadGames();
+      },
+    });
   }, [loadGames]);
 
   const invitations = games.filter(
@@ -104,7 +110,7 @@ const GameCard = ({ game, currentUser }) => {
     <div className="bg-white rounded-lg shadow-md p-5" data-testid="game-card">
       <div className="flex justify-between items-start gap-2 mb-3">
         <h3 className="text-lg font-semibold break-all">
-          {GAME_LABELS[game.gameType] || '西洋棋'} vs {opponent?.displayName || opponent?.email || '對手'}
+          {GAME_LABELS[game.gameType] || '西洋棋'} vs {opponent?.displayName || '對手'}
         </h3>
         <span className="shrink-0 bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded">
           {STATUS_LABELS[game.status] || game.status}

@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { onSnapshot, doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
+import { useGameRoom } from '../hooks/useGameRoom';
 import GameChat from '../components/GameChat';
 import SpectatorsList from '../components/SpectatorsList';
 import {
@@ -23,73 +22,32 @@ const Game1A2B = () => {
   const { gameId } = useParams();
   const { currentUser } = useAuth();
   const navigate = useNavigate();
+  const { game: loadedGame, messages, spectators, loading, error: loadError, applyGame } = useGameRoom(gameId);
 
-  const [game, setGame] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [guess, setGuess] = useState('');
   const [guessError, setGuessError] = useState('');
   const [actionError, setActionError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [showChat, setShowChat] = useState(false);
 
-  // Subscribe to game updates
-  useEffect(() => {
-    if (!gameId) return;
-
-    const unsubscribe = onSnapshot(
-      doc(db, 'games', gameId),
-      (doc) => {
-        if (doc.exists()) {
-          const gameData = { id: doc.id, ...doc.data() };
-
-          // Check if game is the correct type
-          if (gameData.gameType !== '1a2b') {
-            setError('這不是一個1A2B遊戲');
-            setLoading(false);
-            return;
-          }
-
-          setGame(gameData);
-          setLoading(false);
-        } else {
-          setError('找不到遊戲');
-          setLoading(false);
-        }
-      },
-      (err) => {
-        console.error('Error getting game:', err);
-        setError('無法載入遊戲');
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [gameId]);
+  const wrongType = loadedGame && loadedGame.gameType !== '1a2b';
+  const game = wrongType ? null : loadedGame;
+  const error = loadError || (wrongType ? '這不是一個1A2B遊戲' : null);
 
   const handleJoin = async () => {
     if (!game || !currentUser) return;
     try {
       setActionError(null);
-      await joinGame(gameId, {
-        uid: currentUser.uid,
-        displayName: currentUser.displayName || currentUser.email || '玩家',
-        email: currentUser.email,
-        emailVerified: currentUser.emailVerified
-      });
+      applyGame(await joinGame(gameId));
     } catch (err) {
-      console.error('Error joining game:', err);
       setActionError('無法加入對局：' + err.message);
     }
   };
 
-  // Handle guess submission
   const handleSubmitGuess = async (e) => {
     e.preventDefault();
-
     if (!currentUser || !game || submitting) return;
 
-    // Validate guess
     if (!isValidGuess(guess)) {
       setGuessError('請輸入4位不同的數字');
       return;
@@ -97,52 +55,14 @@ const Game1A2B = () => {
 
     setGuessError('');
     setSubmitting(true);
-
     try {
-      const result = await make1A2BGuess(gameId, guess);
-
-      // Add system message to chat
-      await addSystemMessage('guess', {
-        player: currentUser.displayName,
-        guess,
-        result: `${result.a}A${result.b}B`
-      });
-
-      // Check for win
-      if (result.isWin) {
-        await addSystemMessage('game-result', {
-          result: `${currentUser.displayName} 獲勝`,
-          reason: '猜出正確數字'
-        });
-      } else if (result.isGameOver) {
-        // Game over but not win
-        await addSystemMessage('game-result', {
-          result: '遊戲結束',
-          reason: '剩餘猜測次數用完'
-        });
-      }
-
-      // Clear guess input
+      const { game: updated } = await make1A2BGuess(gameId, guess);
+      applyGame(updated);
       setGuess('');
     } catch (err) {
-      console.error('Error making guess:', err);
       setGuessError(err.message);
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  // Add system message to chat
-  const addSystemMessage = async (type, data) => {
-    try {
-      await addDoc(collection(db, 'games', gameId, 'messages'), {
-        isSystem: true,
-        type,
-        ...data,
-        timestamp: serverTimestamp()
-      });
-    } catch (err) {
-      console.error('Error adding system message:', err);
     }
   };
 
@@ -225,7 +145,7 @@ const Game1A2B = () => {
       <div className="game-container">
         <div className="main-content">
           <div className="left-column">
-            <SpectatorsList gameId={gameId} game={game} />
+            <SpectatorsList spectators={spectators} />
 
             <div className="game-board-1a2b">
               <div className="game-status">
@@ -355,7 +275,7 @@ const Game1A2B = () => {
           </div>
 
           <div className={`right-column ${showChat ? 'show' : ''}`}>
-            <GameChat gameId={gameId} game={game} />
+            <GameChat gameId={gameId} game={game} messages={messages} />
           </div>
         </div>
       </div>

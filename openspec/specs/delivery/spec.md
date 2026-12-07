@@ -2,7 +2,7 @@
 
 ## Purpose
 
-規定網站啟動、頁面入口、本機 emulator 與發佈。程式基準為分支 `yanchen184/fix-chess-online-match`（PR #1）。本檔描述目前行為。
+規定網站啟動、頁面入口、對局伺服器、本機開發與發佈。程式基準為分支 `cf-server`。本檔描述目前行為。
 
 ## Requirements
 
@@ -12,18 +12,23 @@
 
 #### Scenario: 未登入（APP-01）
 
-- **WHEN** 依 `src/index.js` 的組法啟動，未登入
+- **WHEN** 依 `src/index.js` 的組法啟動，大廳未登入
 - **THEN** 轉到 `#/login`
 
-#### Scenario: GitHub Pages 子路徑（APP-02）
+#### Scenario: 網址帶子路徑（APP-02）
 
-- **WHEN** 已登入，網址為 `/firebase-chess-online/`
+- **WHEN** 大廳已登入，網址帶子路徑
 - **THEN** 顯示儀表板「我的對局」，沒有找不到頁面
 
 #### Scenario: 登入後回到原頁（APP-06）
 
-- **WHEN** 未登入打開對局連結，登入
+- **WHEN** 未登入打開對局連結，在大廳登入
 - **THEN** 回到同一局
+
+#### Scenario: 舊註冊網址（APP-08）
+
+- **WHEN** 打開 `#/register`
+- **THEN** 轉到 `#/login`
 
 ### Requirement: 從畫面開始對戰
 
@@ -31,71 +36,90 @@
 
 #### Scenario: 儀表板建局（APP-03）
 
-- **WHEN** 從儀表板輸入對手 email 建局
-- **THEN** 進入該局並顯示等待對手加入；儀表板卡片顯示「等待加入」
+- **WHEN** 從儀表板輸入對手玩家代碼建局
+- **THEN** 進入該局並顯示等待對手加入；儀表板列出這一局
 
 #### Scenario: 受邀者加入（APP-04）
 
-- **WHEN** 受邀者在儀表板點「查看並加入」，再按「加入對局」
-- **THEN** 對局狀態變為 active，受邀者為黑方
+- **WHEN** 受邀者從邀請卡片進入，按「加入對局」
+- **THEN** 對局開始，受邀者為黑方
 
 #### Scenario: 未受邀者（APP-05）
 
 - **WHEN** 未受邀的人打開等待中的對局
 - **THEN** 顯示「等待受邀玩家加入」，沒有加入按鈕
 
-### Requirement: 本機 emulator
+### Requirement: 對局伺服器
 
-系統 SHALL 在 `REACT_APP_FIREBASE_EMULATOR=true` 時改用 projectId `demo-chess-online`，連本機 Auth（9099）、Firestore（8080）與 Functions（5001）emulator。
+系統 SHALL 由 Cloudflare Worker `chess`（`server/src/worker.js`）同時提供前端靜態檔與 `/api/*`；所有對局、聊天、session 與已用票證存在單一 SQLite Durable Object `ChessHub`（`server/src/worker.js:96`、`server/src/hub.js:76`）。
 
-#### Scenario: 兩人對局 E2E（E2E-01）
+#### Scenario: 路由（SERVER-01）
 
-- **WHEN** 在 emulator 上執行 `e2e/two_player_match.py`
-- **THEN** 桌機與 iPhone 13 尺寸兩個瀏覽器從註冊、建局、受邀者加入前身分、加入、重新整理重連、手機聊天版面下到將死，再以 375px 手機玩一局 1A2B 到分出勝負，十五個檢查全部通過
+- **WHEN** 請求路徑以 `/api/` 開頭
+- **THEN** 由 Worker 處理；其他路徑交給 `build/` 的靜態檔（`server/wrangler.toml` 的 `run_worker_first`）
 
-### Requirement: 資料庫規則
+#### Scenario: 來源檢查（SERVER-02）
 
-`firestore.rules` SHALL 只讓建局者以等待狀態建局，只讓該局玩家在對局進行中更新棋局欄位，並禁止冒用他人身分發訊息。
+- **WHEN** 請求帶 `Origin` 標頭且不在 `ALLOWED_ORIGINS`
+- **THEN** 回 403「來源網站不在允許清單」；不帶 `Origin` 的請求照常處理（`server/src/worker.js:52`）
 
-#### Scenario: 西洋棋對局寫入（RULES-01）
+#### Scenario: 即時更新（SERVER-03）
 
-- **WHEN** 在 emulator 上執行 `node e2e/rules_check.mjs`，以三個帳號直接呼叫 Firestore REST
-- **THEN** 建立已指定對手且為 active 的對局、玩家改玩家身分欄位、第三人更新、終局後改勝方都回 403；建立等待中的對局、受邀者加入、玩家寫入棋步與投降回 200
+- **WHEN** 已登入的連線透過 WebSocket `/api/ws` 觀看一局
+- **THEN** 對局或聊天變動後收到新狀態；相關玩家收到對局列表變動；觀眾名單排除該局玩家（`server/src/worker.js:213`）
 
-#### Scenario: 聊天訊息寫入（RULES-02）
+### Requirement: 發佈
 
-- **WHEN** 同一支腳本寫入對局訊息
-- **THEN** 用他人 uid 的一般訊息與非玩家寫的系統訊息回 403；用自己 uid 的訊息與玩家寫的系統訊息回 200
+系統 SHALL 在 GitHub Actions（`.github/workflows/deploy.yml`）跑前端測試、伺服器測試與建置；推送到 `main` 時以 `wrangler@4.171.1` 部署 Worker 到 `chess.yanchen.app`。
+
+#### Scenario: Pull request（CI-01）
+
+- **WHEN** 開或更新 pull request
+- **THEN** 執行 `npm ci`、`npm test -- --watchAll=false`、`npm run test:server`、`npm run build`，不部署
+
+#### Scenario: 推送到 main（CI-02）
+
+- **WHEN** 推送到 `main`
+- **THEN** 上述步驟通過後在 `server/` 執行 `wrangler deploy`
+
+### Requirement: 兩人對局 E2E
+
+`e2e/lobby_match.py` SHALL 以兩個大廳帳號在真的大廳與 Worker 上從登入下到將死。
+
+#### Scenario: 本機（E2E-01）
+
+- **WHEN** 本機以 `wrangler dev` 跑大廳（8799）與西洋棋 Worker（8788），執行 `python e2e/lobby_match.py <輸出目錄>`
+- **THEN** 桌機 1440px 與手機 390px 兩個帳號經大廳註冊登入、重放票證／別款遊戲票證／竄改 sub 被拒、以玩家代碼建局、受邀者加入、沒輪到的一方走不動、f3 e5 g4 Qh4# 雙方同步將死、重新整理仍是終局、登出清掉大廳 session 與本機 token，十一項全部通過
 
 ### Requirement: 個人資料
 
-系統 SHALL 在個人資料頁更新顯示名稱，並顯示結果。
+系統 SHALL 在個人資料頁唯讀顯示大廳暱稱與玩家代碼，並連到遊戲王大廳。
 
-#### Scenario: 更新個人資料（APP-07）
+#### Scenario: 個人資料（APP-07）
 
-- **WHEN** 輸入新顯示名稱並按「Update Profile」
-- **THEN** 寫入 Firebase Auth 的 displayName，顯示「Profile updated successfully!」；寫入失敗時顯示「Failed to update profile. Please try again.」且沒有寫入
+- **WHEN** 打開 `#/profile`
+- **THEN** 顯示大廳暱稱與玩家代碼，沒有可編輯欄位
 
 ## Evidence and limits
 
-測試檔：`src/__tests__/appStartup.test.js`、`e2e/two_player_match.py`、`e2e/rules_check.mjs`（28 項，含 1A2B 的 `gameSecrets` 與 `guess1A2B` 檢查）。
+測試檔：`src/__tests__/appStartup.test.js`、`server/test/api.test.js`、`e2e/lobby_match.py`。
 
 | 編號 | 條件 | 狀態 |
 |---|---|---|
 | APP-01 | 未登入 | 通過 |
-| APP-02 | GitHub Pages 子路徑 | 通過 |
+| APP-02 | 網址帶子路徑 | 通過 |
 | APP-03 | 儀表板建局 | 通過 |
 | APP-04 | 受邀者加入 | 通過 |
 | APP-05 | 未受邀者 | 通過 |
 | APP-06 | 登入後回到原頁 | 通過 |
-| APP-07 | 更新個人資料 | 通過 |
-| E2E-01 | 兩人對局 E2E | 通過（2026-12-06，本機 emulator） |
-| RULES-01 | 西洋棋對局寫入 | 通過（2026-12-06，本機 emulator；修改前的規則有 3 項回 200） |
-| RULES-02 | 聊天訊息寫入 | 通過（2026-12-06，本機 emulator；修改前的規則有 2 項回 200） |
+| APP-07 | 個人資料 | 通過 |
+| APP-08 | 舊註冊網址 | 通過 |
+| SERVER-01 | 路由 | 通過 |
+| SERVER-02 | 來源檢查 | 通過 |
+| SERVER-03 | 即時更新 | 通過 |
+| E2E-01 | 本機兩人對局 | 通過（2026-12-08） |
 
+限制：
 
-讀碼得出、未實測：
-
-- 推送到 `main` 會自動建置並發佈到 `gh-pages`，過程不跑測試；workflow 使用 Node 16 與 `npm install`。
-- `firestore.rules` 與 `functions/` 只在 emulator 載入，未部署；部署 Cloud Functions 需要 Blaze（付費）方案。正式專案的規則仍無法確認。規則不驗證棋步合法性與勝負：對局中的玩家仍可直接寫入任意盤面或宣告自己獲勝。
+- 大廳登入後只導回 https 的遊戲網址；本機 http 測試時 `e2e/lobby_match.py` 自行開回西洋棋。
 - 沒有畫面連到 `/profile`。

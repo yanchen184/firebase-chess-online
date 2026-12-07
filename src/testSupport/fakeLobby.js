@@ -1,6 +1,6 @@
-/** 測試用的大廳 SDK 包裝（取代 src/lobby.js）。票證格式是「ticket:<大廳帳號 id>:<序號>」，每次取票序號遞增，由 fakeFunctions 的 lobbyLogin 驗證。 */
+/** 測試用的大廳 SDK 包裝（取代 src/lobby.js）。票證格式是「ticket:<大廳帳號 id>:<序號>」，每次取票序號遞增，由 fakeServer 驗證。 */
+export const LOBBY_ORIGIN = 'https://lobby.test';
 export const LOBBY_GAME_ID = 'chess';
-export const LOBBY_UID_PREFIX = 'lobby-';
 
 let state = { unavailable: false, user: null };
 let loginRedirects = 0;
@@ -35,4 +35,3 @@ export const lobbyLogout = async () => {
   logouts += 1;
   state = { ...state, user: null };
 };
-export const isLobbyUser = (user) => Boolean(user && typeof user.uid === 'string' && user.uid.startsWith(LOBBY_UID_PREFIX));

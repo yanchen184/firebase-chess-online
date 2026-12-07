@@ -12,7 +12,7 @@ const GameSelection = () => {
   const navigate = useNavigate();
   
   const [selectedGame, setSelectedGame] = useState('chess');
-  const [opponentEmail, setOpponentEmail] = useState('');
+  const [opponentCode, setOpponentCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   
@@ -44,34 +44,21 @@ const GameSelection = () => {
       return;
     }
     
-    let invite;
+    let opponent;
     try {
-      invite = parseInvite(opponentEmail);
-    } catch {
-      setError('請輸入有效的對手 email 或玩家代碼');
+      opponent = parseInvite(opponentCode);
+    } catch (err) {
+      setError(err.message);
       return;
     }
 
     try {
       setLoading(true);
       setError('');
-
-      // Create a game with specified type
-      const gameId = await createGame(
-        {
-          uid: currentUser.uid,
-          displayName: currentUser.displayName || '玩家1',
-          email: currentUser.email
-        },
-        invite.invitedUid ? { uid: invite.invitedUid } : { email: invite.invitedEmail },
-        selectedGame
-      );
-
-      // Navigate to the created game
-      navigate(`/games/${gameId}`);
+      const game = await createGame(selectedGame, opponent);
+      navigate(`/games/${game.id}`);
     } catch (err) {
-      console.error('Error creating game:', err);
-      setError(err.message === 'You cannot invite yourself' ? '不能邀請自己' : '創建遊戲失敗');
+      setError(`建立對局失敗：${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -105,14 +92,14 @@ const GameSelection = () => {
         <h3>邀請對手</h3>
         <form onSubmit={handleCreateGame}>
           <div className="form-group">
-            <label htmlFor="opponent-email">對手 email 或玩家代碼</label>
+            <label htmlFor="opponent-code">對手玩家代碼</label>
             <input
-              id="opponent-email"
+              id="opponent-code"
               type="text"
               autoComplete="off"
-              value={opponentEmail}
-              onChange={(e) => setOpponentEmail(e.target.value)}
-              placeholder="密碼帳號填 email；大廳帳號填對方「我的對局」頁上的玩家代碼"
+              value={opponentCode}
+              onChange={(e) => setOpponentCode(e.target.value)}
+              placeholder="對方「我的對局」頁上的玩家代碼"
               required
             />
           </div>
