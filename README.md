@@ -194,15 +194,18 @@ src/
   - drawOfferBy: string ('white' | 'black' | null)
   - moves: Array (移動歷史)
   - notation: Array (代數符號)
-  - boardPositions: Array (棋盤歷史)
+  - boardPositions: Array (每步後的局面鍵字串，用於三次重複判定)
   - lastMove: Object
 
   # 1A2B 特定欄位
-  - secretNumber: string (4位密碼)
+  - secretNumber: string (終局才由 Cloud Function 寫入)
   - currentTurn: string ('player1' | 'player2')
   - guesses: Array (猜測歷史)
   - maxGuesses: number
   - remainingGuesses: number
+
+/gameSecrets/{gameId}          # 只有 Cloud Function 讀寫，客戶端一律拒絕
+  - secretNumber: string
 
 /games/{gameId}/messages/{messageId}
   - text: string
@@ -227,40 +230,62 @@ src/
 
 ### 前提條件
 
-- Node.js (v14 或更高)
-- npm 或 yarn
-- Firebase 帳號
+| 工具 | 本機驗證過的版本 | 用途 |
+|------|----------------|------|
+| Node.js | 24.11.1 | 安裝、測試、建置 |
+| Firebase CLI | 15.34.0 | 本機 emulator |
+| Java | 21 | Firestore emulator |
+| Python + Playwright | 1.41.2，系統 Chrome | 兩人對局 E2E |
 
 ### 安裝
 
-1. 克隆資源庫
+1. 克隆並安裝
 ```bash
 git clone https://github.com/yanchen184/firebase-chess-online.git
 cd firebase-chess-online
+npm ci
+(cd functions && npm ci)
 ```
 
-2. 安裝依賴
+2. 單元測試與建置
 ```bash
-npm install
+CI=true npm test -- --watchAll=false
+(cd functions && npm test)
+CI=true npm run build
 ```
 
-3. 設置 Firebase
-   - 在 Firebase 控制台創建新項目
-   - 啟用 Authentication 和 Firestore
-   - 設置身份驗證方法 (郵件和密碼)
-   - 創建 `.env` 檔案並添加 Firebase 配置
+`npm start` 會連 `src/services/firebase.js` 裡的正式 Firebase 專案。
 
-4. 啟動開發伺服器
+### 本機 emulator（不碰正式資料）
+
+以下指令在 Git Bash 執行。
+
+1. 啟動 Auth、Firestore 與 Functions emulator（規則讀 `firestore.rules`，1A2B 的 `guess1A2B` 跑在 5001，UI 在 http://127.0.0.1:4000）
 ```bash
-npm start
+firebase emulators:start --project demo-chess-online --only auth,firestore,functions
+```
+
+2. 另開終端，啟動連 emulator 的開發伺服器
+```bash
+REACT_APP_FIREBASE_EMULATOR=true BROWSER=none PORT=3456 npx react-scripts start
+```
+
+3. 開 http://localhost:3456/firebase-chess-online/
+
+4. 兩人對局 E2E（桌機 + iPhone 13 尺寸，西洋棋從註冊下到將死，再以 375px 手機玩一局 1A2B；截圖與對局文件寫到輸出目錄）
+```bash
+python e2e/two_player_match.py e2e-output
+```
+
+5. 資料庫規則檢查（直接呼叫 emulator 的 Firestore REST 與 `guess1A2B`，28 項）
+```bash
+node e2e/rules_check.mjs
 ```
 
 ## 部署
 
-```bash
-npm run build
-firebase deploy
-```
+推上 `main` 由 `.github/workflows/deploy.yml` 建置並發佈到 `gh-pages` 分支。
+`firestore.rules` 與 `functions/` 尚未部署到正式專案。部署 Cloud Functions 需要 Firebase Blaze（付費）方案；未部署前，正式站的 1A2B 無法猜測。
 
 ## 未來發展方向
 

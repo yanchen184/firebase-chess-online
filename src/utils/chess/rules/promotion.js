@@ -45,14 +45,14 @@ export const isPromotionMove = (from, to, piece) => {
  * @param {string} promotionPiece - Piece type to promote to ('queen', 'rook', 'bishop', 'knight')
  * @returns {Array} New board after promotion
  */
+export const PROMOTION_PIECES = ['queen', 'rook', 'bishop', 'knight'];
+
 export const applyPromotion = (board, position, promotionPiece = 'queen') => {
   const piece = getPieceAtPosition(board, position);
   
   if (!piece || piece.type !== 'pawn') return board;
   
-  // Valid promotion pieces
-  const validPromotionPieces = ['queen', 'rook', 'bishop', 'knight'];
-  const promotion = validPromotionPieces.includes(promotionPiece) ? promotionPiece : 'queen';
+  const promotion = PROMOTION_PIECES.includes(promotionPiece) ? promotionPiece : 'queen';
   
   // Create the promoted piece
   const promotedPiece = {

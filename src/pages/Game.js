@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { onSnapshot, doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -6,17 +6,15 @@ import { useAuth } from '../hooks/useAuth';
 import ChessBoard from '../components/ChessBoard';
 import GameChat from '../components/GameChat';
 import SpectatorsList from '../components/SpectatorsList';
-import {
-  checkGameOutcome,
-  isInCheck
-} from '../utils/chess';
 import { 
+  joinGame,
   makeChessMove,
   resignChessGame,
   offerDraw,
   acceptDraw,
   declineDraw,
-  completeGame
+  inviteeLabel,
+  isInvitedPlayer
 } from '../services/GameService';
 import '../styles/Game.css';
 
@@ -28,10 +26,9 @@ const Game = () => {
   const [game, setGame] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [moveHistory, setMoveHistory] = useState([]);
-  const [moveNotation, setMoveNotation] = useState([]);
-  const [boardPositions, setBoardPositions] = useState([]);
+  const [actionError, setActionError] = useState(null);
   const [showChat, setShowChat] = useState(false);
+  const chatRef = useRef(null);
   
   // Subscribe to game updates
   useEffect(() => {
@@ -41,24 +38,8 @@ const Game = () => {
       doc(db, 'games', gameId),
       (doc) => {
         if (doc.exists()) {
-          const gameData = { id: doc.id, ...doc.data() };
-          setGame(gameData);
+          setGame({ id: doc.id, ...doc.data() });
           setLoading(false);
-          
-          // Set move history
-          if (gameData.moves) {
-            setMoveHistory(gameData.moves);
-          }
-          
-          // Set move notation
-          if (gameData.notation) {
-            setMoveNotation(gameData.notation);
-          }
-          
-          // Set board positions history
-          if (gameData.boardPositions) {
-            setBoardPositions(gameData.boardPositions);
-          }
         } else {
           setError('找不到遊戲');
           setLoading(false);
@@ -74,111 +55,50 @@ const Game = () => {
     return () => unsubscribe();
   }, [gameId]);
   
-  // Handle player move
+  const playerProfile = () => ({
+    uid: currentUser.uid,
+    displayName: currentUser.displayName || currentUser.email || '玩家',
+    email: currentUser.email,
+    emailVerified: currentUser.emailVerified
+  });
+
+  const handleJoin = async () => {
+    if (!game || !currentUser) return;
+    try {
+      setActionError(null);
+      await joinGame(gameId, playerProfile());
+    } catch (err) {
+      console.error('Error joining game:', err);
+      setActionError('無法加入對局：' + err.message);
+    }
+  };
+
+  // ChessBoard 回報的 newBoard 只用於畫面；實際棋盤由服務層依存檔局面重算。
   const handleMove = async (from, to, piece, newBoard, moveInfo) => {
     if (!game || !currentUser) return;
-    
     try {
-      // Create a move object
-      const move = {
-        from,
-        to,
-        piece: { type: piece.type, color: piece.color },
-        timestamp: new Date().toISOString(),
-        playerId: currentUser.uid,
-        ...moveInfo
-      };
-
-      // Check for game outcome
-      const nextTurn = game.currentTurn === 'white' ? 'black' : 'white';
-      const outcome = checkGameOutcome(
-        newBoard, 
-        nextTurn, 
-        move, 
-        moveHistory, 
-        boardPositions
+      setActionError(null);
+      const { notation, outcome } = await makeChessMove(
+        gameId,
+        { from, to, promotionPiece: moveInfo?.promotionPiece },
+        currentUser.uid
       );
-      
-      // Generate algebraic notation for the move
-      const notation = generateMoveNotation(from, to, piece, moveInfo, newBoard, nextTurn);
-      
-      // Add system message to the chat
       await addSystemMessage('move', {
         player: piece.color === 'white' ? game.white : game.black,
         move: notation
       });
-      
-      // Update Firebase with the move
-      await makeChessMove(gameId, from, to, piece, newBoard, moveInfo);
-      
-      // If there's a game outcome, update game status
       if (outcome) {
-        // Add game result message to chat
         await addSystemMessage('game-result', {
           result: outcome.winner === 'draw' ? '和棋' : `${outcome.winner === 'white' ? game.white : game.black} 獲勝`,
           reason: outcome.reason
         });
-        
-        await completeGame(gameId, outcome.winner, outcome.reason);
       }
-      
     } catch (err) {
       console.error('Error making move:', err);
-      setError('無法更新遊戲');
+      setActionError('無法更新遊戲：' + err.message);
     }
   };
-  
-  // Generate algebraic notation for a move
-  const generateMoveNotation = (from, to, piece, moveInfo, board, nextTurn) => {
-    const pieceSymbols = {
-      king: 'K',
-      queen: 'Q',
-      rook: 'R',
-      bishop: 'B',
-      knight: 'N',
-      pawn: ''
-    };
-    
-    // Special moves
-    if (moveInfo.isCastling) {
-      return moveInfo.castlingDirection === 'kingside' ? 'O-O' : 'O-O-O';
-    }
-    
-    let notation = '';
-    
-    // Add piece symbol
-    notation += pieceSymbols[piece.type];
-    
-    // Add from position if needed for disambiguation
-    // (simplified here, would need more logic for full disambiguation)
-    
-    // Add capture symbol
-    if (moveInfo.capturedPiece || moveInfo.isEnPassant) {
-      // If pawn makes a capture, include the file it moved from
-      if (piece.type === 'pawn') {
-        notation += from.charAt(0);
-      }
-      notation += 'x';
-    }
-    
-    // Add destination square
-    notation += to;
-    
-    // Add promotion piece
-    if (moveInfo.isPromotion) {
-      notation += '=' + pieceSymbols[moveInfo.promotionPiece].toUpperCase();
-    }
-    
-    // Add check or checkmate symbol
-    if (isInCheck(board, nextTurn)) {
-      // Check for checkmate
-      const hasMoves = moveInfo.isCheckmate ? false : true;
-      notation += hasMoves ? '+' : '#';
-    }
-    
-    return notation;
-  };
-  
+
   // Add system message to chat
   const addSystemMessage = async (type, data) => {
     try {
@@ -215,7 +135,7 @@ const Game = () => {
       await resignChessGame(gameId, resigningColor);
     } catch (err) {
       console.error('Error resigning game:', err);
-      setError('無法投降');
+      setActionError('無法投降');
     }
   };
   
@@ -254,7 +174,7 @@ const Game = () => {
       }
     } catch (err) {
       console.error('Error with draw offer:', err);
-      setError('無法處理和棋要求');
+      setActionError('無法處理和棋要求');
     }
   };
   
@@ -273,7 +193,7 @@ const Game = () => {
       await declineDraw(gameId);
     } catch (err) {
       console.error('Error declining draw:', err);
-      setError('無法拒絕和棋要求');
+      setActionError('無法拒絕和棋要求');
     }
   };
   
@@ -281,6 +201,11 @@ const Game = () => {
   const toggleChat = () => {
     setShowChat(!showChat);
   };
+
+  // 手機版聊天區在棋盤下方，打開時捲到聊天區。
+  useEffect(() => {
+    if (showChat) chatRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [showChat]);
   
   // Go back to games list
   const handleBack = () => {
@@ -306,6 +231,8 @@ const Game = () => {
   const isWhitePlayer = currentUser && game.whitePlayer.uid === currentUser.uid;
   const isBlackPlayer = currentUser && game.blackPlayer.uid === currentUser.uid;
   const isPlayer = isWhitePlayer || isBlackPlayer;
+  const isCreator = currentUser && game.player1?.uid === currentUser.uid;
+  const isInvited = Boolean(currentUser && !isCreator && isInvitedPlayer(game, currentUser));
 
   // Check if there's a draw offer and if it's to the current player
   const hasDrawOffer = game.drawOfferBy && (
@@ -363,8 +290,21 @@ const Game = () => {
                   (isBlackPlayer && game.currentTurn === 'black')) && 
                   <span className="your-turn"> (你的回合)</span>}
               </div>
+            ) : game.status === 'waiting' ? (
+              <div className="waiting-status">
+                {isInvited ? (
+                  <button className="join-button" onClick={handleJoin}>加入對局</button>
+                ) : isCreator ? (
+                  <span>等待 {inviteeLabel(game)} 加入，可把本頁網址傳給對方</span>
+                ) : (
+                  <span>等待受邀玩家加入</span>
+                )}
+              </div>
             ) : (
               <div className="game-over">遊戲結束</div>
+            )}
+            {actionError && (
+              <div className="action-error" role="alert">{actionError}</div>
             )}
             
             {game.status === 'active' && isPlayer && (
@@ -372,7 +312,6 @@ const Game = () => {
                 <button 
                   className="resign-button" 
                   onClick={handleResign}
-                  disabled={offeredDraw}
                 >
                   投降
                 </button>
@@ -406,6 +345,9 @@ const Game = () => {
             <div className="player-name">
               {game.black}
               {isBlackPlayer && <span className="you-indicator">(你)</span>}
+              {game.status === 'waiting' && isInvited && (
+                <span className="you-indicator">(你，受邀尚未加入)</span>
+              )}
             </div>
             <div className="player-pieces">
               ♟♞♝♜♛♚
@@ -425,13 +367,13 @@ const Game = () => {
                 userId={currentUser?.uid}
                 game={game}
                 lastMove={game.lastMove}
-                moveHistory={moveHistory}
+                moveHistory={game.moves || []}
               />
               
               <div className="move-history">
                 <h3>着法記錄</h3>
                 <div className="notation-list">
-                  {moveNotation.map((notation, index) => (
+                  {(game.notation || []).map((notation, index) => (
                     <div key={index} className="notation-item">
                       {index % 2 === 0 && <span className="move-number">{Math.floor(index / 2) + 1}.</span>}
                       <span className="move-notation">{notation}</span>
@@ -442,7 +384,7 @@ const Game = () => {
             </div>
           </div>
           
-          <div className={`right-column ${showChat ? 'show' : ''}`}>
+          <div ref={chatRef} className={`right-column ${showChat ? 'show' : ''}`}>
             <GameChat gameId={gameId} game={game} />
           </div>
         </div>

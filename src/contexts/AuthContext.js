@@ -4,9 +4,12 @@ import {
   signInWithEmailAndPassword, 
   signOut, 
   onAuthStateChanged,
+  signInWithCustomToken,
   updateProfile
 } from 'firebase/auth';
-import { auth } from '../services/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { auth, functions } from '../services/firebase';
+import { isLobbyUser, lobbyLogout, lobbyTicket } from '../lobby';
 
 // Create auth context
 export const AuthContext = createContext();
@@ -90,10 +93,32 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Logout function
-  const logout = () => {
+  // 用大廳票證換 Firebase 自訂 token 登入；失敗時錯誤訊息是伺服器給的原因。
+  const loginWithLobby = async () => {
+    setError('');
+    const ticket = await lobbyTicket();
+    const { data } = await httpsCallable(functions, 'lobbyLogin')({ ticket });
+    const userCredential = await signInWithCustomToken(auth, data.token);
+    return userCredential.user;
+  };
+
+  // Logout function：大廳帳號一併登出大廳，避免回登入頁又自動帶入同一個大廳帳號。
+  const logout = async () => {
     console.log('Logging out user');
-    return signOut(auth);
+    const fromLobby = isLobbyUser(auth.currentUser || currentUser);
+    await signOut(auth);
+    if (fromLobby) {
+      try {
+        await lobbyLogout();
+      } catch (error) {
+        console.error('Lobby logout failed:', error);
+      }
+    }
+  };
+
+  const updateUserProfile = async (changes) => {
+    if (!currentUser) throw new Error('Not signed in');
+    await updateProfile(currentUser, changes);
   };
 
   // Listen for auth state changes
@@ -112,8 +137,10 @@ export const AuthProvider = ({ children }) => {
   const value = {
     currentUser,
     login,
+    loginWithLobby,
     register,
     logout,
+    updateProfile: updateUserProfile,
     error,
     loading
   };

@@ -37,8 +37,9 @@ const Profile = () => {
       await updateProfile({ displayName });
       
       setSuccess('Profile updated successfully!');
-    } catch (error) {
-      // Error is handled by the auth context
+    } catch (updateError) {
+      console.error('Error updating profile:', updateError);
+      setError('Failed to update profile. Please try again.');
     } finally {
       setLoading(false);
     }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { createGame } from '../services/GameService';
+import { createGame, parseInvite } from '../services/GameService';
 import '../styles/GameSelection.css';
 
 /**
@@ -27,7 +27,7 @@ const GameSelection = () => {
     { 
       id: '1a2b', 
       name: '1A2B 猜數字', 
-      description: '猜測對手選擇的4位數字，A表示數字和位置都對，B表示數字對但位置錯。',
+      description: '系統出一個4位不同數字的答案，雙方輪流猜，先猜中的獲勝。A表示數字和位置都對，B表示數字對但位置錯。',
       icon: '🔢'
     }
   ];
@@ -44,15 +44,18 @@ const GameSelection = () => {
       return;
     }
     
-    if (!opponentEmail || !opponentEmail.includes('@')) {
-      setError('請輸入有效的對手郵箱');
+    let invite;
+    try {
+      invite = parseInvite(opponentEmail);
+    } catch {
+      setError('請輸入有效的對手 email 或玩家代碼');
       return;
     }
-    
+
     try {
       setLoading(true);
       setError('');
-      
+
       // Create a game with specified type
       const gameId = await createGame(
         {
@@ -60,18 +63,15 @@ const GameSelection = () => {
           displayName: currentUser.displayName || '玩家1',
           email: currentUser.email
         },
-        {
-          email: opponentEmail,
-          displayName: '玩家2'
-        },
+        invite.invitedUid ? { uid: invite.invitedUid } : { email: invite.invitedEmail },
         selectedGame
       );
-      
+
       // Navigate to the created game
       navigate(`/games/${gameId}`);
     } catch (err) {
       console.error('Error creating game:', err);
-      setError('創建遊戲失敗');
+      setError(err.message === 'You cannot invite yourself' ? '不能邀請自己' : '創建遊戲失敗');
     } finally {
       setLoading(false);
     }
@@ -105,13 +105,14 @@ const GameSelection = () => {
         <h3>邀請對手</h3>
         <form onSubmit={handleCreateGame}>
           <div className="form-group">
-            <label htmlFor="opponent-email">對手郵箱</label>
+            <label htmlFor="opponent-email">對手 email 或玩家代碼</label>
             <input
               id="opponent-email"
-              type="email"
+              type="text"
+              autoComplete="off"
               value={opponentEmail}
               onChange={(e) => setOpponentEmail(e.target.value)}
-              placeholder="輸入對手的郵箱地址"
+              placeholder="密碼帳號填 email；大廳帳號填對方「我的對局」頁上的玩家代碼"
               required
             />
           </div>

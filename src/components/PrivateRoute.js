@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 /**
@@ -11,6 +11,7 @@ import { useAuth } from '../hooks/useAuth';
  */
 const PrivateRoute = ({ children }) => {
   const { currentUser, loading } = useAuth();
+  const location = useLocation();
   
   // Show loading state while auth state is being checked
   if (loading) {
@@ -19,7 +20,7 @@ const PrivateRoute = ({ children }) => {
   
   // Redirect to login if not authenticated
   if (!currentUser) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
   
   // Render children if authenticated

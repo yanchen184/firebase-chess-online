@@ -10,6 +10,7 @@ import {
   serverTimestamp 
 } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isInvitedPlayer } from '../services/GameService';
 import { useAuth } from '../contexts/AuthContext';
 import '../styles/SpectatorsList.css';
 
@@ -53,60 +54,42 @@ const SpectatorsList = ({ gameId, game }) => {
     return () => unsubscribe();
   }, [gameId]);
   
-  // Register current user as spectator if they're not a player
+  const isPlayer = Boolean(
+    currentUser && game &&
+    [game.whitePlayer, game.blackPlayer, game.player1, game.player2]
+      .some((player) => player?.uid === currentUser.uid)
+  );
+  const isPendingInvitee = Boolean(
+    currentUser && game && game.status === 'waiting' && isInvitedPlayer(game, currentUser)
+  );
+  const isParticipant = isPlayer || isPendingInvitee;
+  const hasGame = Boolean(game);
+
+  // 非玩家、非待加入的受邀者開啟對局時登記為觀眾，離開時移除紀錄。
   useEffect(() => {
-    if (!gameId || !currentUser || !game) return;
-    
-    // Check if the user is a player
-    const isWhitePlayer = game.whitePlayer.uid === currentUser.uid;
-    const isBlackPlayer = game.blackPlayer.uid === currentUser.uid;
-    
-    // If the user is a player, they don't need to be registered as a spectator
-    if (isWhitePlayer || isBlackPlayer) return;
-    
-    // Register as spectator
+    if (!gameId || !currentUser || !hasGame || isParticipant) return;
+
     const spectatorRef = doc(db, 'games', gameId, 'spectators', currentUser.uid);
-    
-    const registerSpectator = async () => {
-      try {
-        await setDoc(spectatorRef, {
-          uid: currentUser.uid,
-          displayName: currentUser.displayName || '匿名用戶',
-          photoURL: currentUser.photoURL || null,
-          active: true,
-          joinedAt: serverTimestamp(),
-          lastActive: serverTimestamp()
-        });
-        
-        // Set up heartbeat to keep spectator status active
-        const heartbeatInterval = setInterval(async () => {
-          try {
-            await setDoc(spectatorRef, { lastActive: serverTimestamp() }, { merge: true });
-          } catch (error) {
-            console.error('Error updating spectator heartbeat:', error);
-          }
-        }, 30000); // Update every 30 seconds
-        
-        // Clean up function to remove spectator when leaving
-        return () => {
-          clearInterval(heartbeatInterval);
-          
-          // Mark as inactive when leaving
-          deleteDoc(spectatorRef).catch(err => {
-            console.error('Error removing spectator:', err);
-          });
-        };
-      } catch (error) {
-        console.error('Error registering as spectator:', error);
-      }
-    };
-    
-    const cleanup = registerSpectator();
+    setDoc(spectatorRef, {
+      uid: currentUser.uid,
+      displayName: currentUser.displayName || '匿名用戶',
+      photoURL: currentUser.photoURL || null,
+      active: true,
+      joinedAt: serverTimestamp(),
+      lastActive: serverTimestamp()
+    }).catch((error) => console.error('Error registering as spectator:', error));
+
+    const heartbeat = setInterval(() => {
+      setDoc(spectatorRef, { lastActive: serverTimestamp() }, { merge: true })
+        .catch((error) => console.error('Error updating spectator heartbeat:', error));
+    }, 30000);
+
     return () => {
-      if (cleanup) cleanup();
+      clearInterval(heartbeat);
+      deleteDoc(spectatorRef).catch((error) => console.error('Error removing spectator:', error));
     };
-  }, [gameId, currentUser, game]);
-  
+  }, [gameId, currentUser, hasGame, isParticipant]);
+
   // Toggle expanded view
   const toggleExpanded = () => {
     setExpanded(!expanded);

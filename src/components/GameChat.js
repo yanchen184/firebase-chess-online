@@ -18,9 +18,11 @@ const GameChat = ({ gameId, game }) => {
   const { currentUser } = useAuth();
   const bottomRef = useRef(null);
   
-  const isWhitePlayer = currentUser && game.whitePlayer.uid === currentUser.uid;
-  const isBlackPlayer = currentUser && game.blackPlayer.uid === currentUser.uid;
-  const playerStatus = isWhitePlayer ? 'white' : isBlackPlayer ? 'black' : 'spectator';
+  // 西洋棋對局用 whitePlayer／blackPlayer，1A2B 對局只有 player1／player2。
+  const seatOf = (seat) => Boolean(currentUser && game[seat]?.uid === currentUser.uid);
+  const playerStatus = game.gameType === '1a2b'
+    ? (seatOf('player1') ? 'player1' : seatOf('player2') ? 'player2' : 'spectator')
+    : (seatOf('whitePlayer') ? 'white' : seatOf('blackPlayer') ? 'black' : 'spectator');
   
   // Fetch messages from Firestore
   useEffect(() => {
@@ -93,6 +95,15 @@ const GameChat = ({ gameId, game }) => {
         );
       }
       
+      if (message.type === 'guess') {
+        const { player, guess, result } = message;
+        return (
+          <div className="system-message">
+            <span className="player-name">{player}</span> 猜了 <span className="move">{guess}</span>：{result}
+          </div>
+        );
+      }
+
       if (message.type === 'game-result') {
         const { result, reason } = message;
         return (
@@ -102,11 +113,16 @@ const GameChat = ({ gameId, game }) => {
         );
       }
       
-      if (message.type === 'draw-offer') {
-        const { player } = message;
+      const playerActions = {
+        'draw-offer': '提出了和棋',
+        'draw-accepted': '接受了和棋',
+        'draw-declined': '拒絕了和棋',
+        resignation: '投降了',
+      };
+      if (playerActions[message.type]) {
         return (
           <div className="system-message">
-            <span className="player-name">{player}</span> 提出了和棋
+            <span className="player-name">{message.player}</span> {playerActions[message.type]}
           </div>
         );
       }
@@ -163,6 +179,8 @@ const GameChat = ({ gameId, game }) => {
                       {message.displayName}
                       {message.playerStatus === 'white' && ' (白方)'}
                       {message.playerStatus === 'black' && ' (黑方)'}
+                      {message.playerStatus === 'player1' && ' (玩家1)'}
+                      {message.playerStatus === 'player2' && ' (玩家2)'}
                       {message.playerStatus === 'spectator' && ' (觀眾)'}
                     </span>
                   </div>

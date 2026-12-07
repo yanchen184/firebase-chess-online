@@ -90,7 +90,7 @@
   background-color: #f5f5f5;
   padding: 15px;
   border-radius: 8px;
-  margin-bottom:.20px;
+  margin-bottom: 20px;
   text-align: center;
 }
 
@@ -151,7 +151,7 @@
 
 .guess-history {
   flex: 1;
-  min-width: 250px;
+  min-width: 0;
 }
 
 .guess-history h3 {
@@ -212,6 +212,7 @@
 
 .guess-input {
   flex: 1;
+  min-width: 0;
   padding: 10px 15px;
   border: 1px solid #ddd;
   border-radius: 4px;
@@ -251,8 +252,9 @@
   margin-top: 5px;
 }
 
-.creator-message {
+.turn-message {
   background-color: #f5f5f5;
+  margin-top: 10px;
   padding: 15px;
   border-radius: 8px;
   font-style: italic;
@@ -353,40 +355,69 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .game-header h2 {
     font-size: 1.2rem;
   }
   
-  /* Mobile chat toggle */
+  /* 這些 class 與 Game.css 共用同一份全域樣式；手機版聊天按鈕留在標題列，聊天區排在內容下方 */
   .toggle-chat-button {
     display: block;
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 100;
-    border-radius: 50%;
-    width: 60px;
-    height: 60px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+    margin-left: 12px;
   }
-  
+
   .right-column {
     display: none;
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 300px;
-    z-index: 1000;
-    background-color: white;
-    box-shadow: -3px 0 10px rgba(0, 0, 0, 0.2);
   }
-  
+
   .right-column.show {
     display: block;
+  }
+}
+@media (max-width: 600px) {
+  .game-1a2b {
+    padding: 12px;
+  }
+
+  .game-1a2b .game-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .game-1a2b .back-button {
+    margin-right: 0;
+  }
+
+  .game-1a2b .game-header h2 {
+    order: 3;
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .game-1a2b .toggle-chat-button {
+    margin-left: auto;
+  }
+
+  .game-1a2b .game-result {
+    order: 4;
+    flex-basis: 100%;
+    margin-left: 0;
+    text-align: center;
+  }
+
+  .game-1a2b .game-board-1a2b {
+    padding: 12px;
+  }
+
+  .game-1a2b .waiting-status span {
+    overflow-wrap: anywhere;
+  }
+
+  .game-1a2b .guess-input {
+    padding: 10px 8px;
+  }
+
+  .game-1a2b .guess-button {
+    padding: 10px 14px;
   }
 }

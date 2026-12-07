@@ -50,13 +50,16 @@ export {
   canPromote,
   isPromotionMove,
   applyPromotion,
+  PROMOTION_PIECES,
   
   // Draw conditions
   hasInsufficientMaterial,
   isStalemate,
   countMovesWithoutProgress,
   isFiftyMoveRule,
-  isThreefoldRepetition
+  isThreefoldRepetition,
+  normalizePositionHistory,
+  positionKey
 } from './rules';
 
 // Utility functions
