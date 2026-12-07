@@ -12,7 +12,9 @@ import {
   resignChessGame,
   offerDraw,
   acceptDraw,
-  declineDraw
+  declineDraw,
+  inviteeLabel,
+  isInvitedPlayer
 } from '../services/GameService';
 import '../styles/Game.css';
 
@@ -55,8 +57,9 @@ const Game = () => {
   
   const playerProfile = () => ({
     uid: currentUser.uid,
-    displayName: currentUser.displayName || currentUser.email,
-    email: currentUser.email
+    displayName: currentUser.displayName || currentUser.email || '玩家',
+    email: currentUser.email,
+    emailVerified: currentUser.emailVerified
   });
 
   const handleJoin = async () => {
@@ -229,10 +232,7 @@ const Game = () => {
   const isBlackPlayer = currentUser && game.blackPlayer.uid === currentUser.uid;
   const isPlayer = isWhitePlayer || isBlackPlayer;
   const isCreator = currentUser && game.player1?.uid === currentUser.uid;
-  const isInvited = Boolean(
-    currentUser && !isCreator && game.invitedEmail &&
-    (currentUser.email || '').toLowerCase() === game.invitedEmail
-  );
+  const isInvited = Boolean(currentUser && !isCreator && isInvitedPlayer(game, currentUser));
 
   // Check if there's a draw offer and if it's to the current player
   const hasDrawOffer = game.drawOfferBy && (
@@ -295,7 +295,7 @@ const Game = () => {
                 {isInvited ? (
                   <button className="join-button" onClick={handleJoin}>加入對局</button>
                 ) : isCreator ? (
-                  <span>等待 {game.invitedEmail} 加入，可把本頁網址傳給對方</span>
+                  <span>等待 {inviteeLabel(game)} 加入，可把本頁網址傳給對方</span>
                 ) : (
                   <span>等待受邀玩家加入</span>
                 )}

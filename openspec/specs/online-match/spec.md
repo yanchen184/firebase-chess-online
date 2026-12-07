@@ -119,7 +119,7 @@
 #### Scenario: 加入限制（MATCH-14）
 
 - **WHEN** 未受邀者或建局者加入
-- **THEN** 拒絕；受邀者 email 大小寫不同仍可加入
+- **THEN** 拒絕；受邀者 email 大小寫不同仍可加入；email 邀請只認密碼帳號或 `email_verified` 為 `true` 的帳號（見 lobby-account「可信 email」）
 
 #### Scenario: 建局檢查（MATCH-15）
 

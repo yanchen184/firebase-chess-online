@@ -157,6 +157,10 @@ const checkNumberGuess = async (alice, bob) => {
   }
   const writeSecret = await fsReq('PATCH', `gameSecrets/${gameId}`, alice.token, { fields: fields({ secretNumber: '1234' }) });
   check('玩家寫 gameSecrets 被拒', writeSecret.status === 403, `HTTP ${writeSecret.status}`);
+  const readTicket = await fsReq('GET', 'lobbyTickets/any-jti', alice.token);
+  check('玩家讀 lobbyTickets 被拒', readTicket.status === 403, `HTTP ${readTicket.status}`);
+  const writeTicket = await fsReq('PATCH', 'lobbyTickets/any-jti', alice.token, { fields: fields({ expiresAt: 1 }) });
+  check('玩家寫 lobbyTickets 被拒', writeTicket.status === 403, `HTTP ${writeTicket.status}`);
 
   const tamper = await patch(`games/${gameId}`, alice.token, { status: 'completed', winner: 'player1' });
   check('玩家直接改 1A2B 對局文件被拒', tamper.status === 403, `HTTP ${tamper.status}`);

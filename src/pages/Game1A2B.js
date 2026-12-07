@@ -9,7 +9,7 @@ import {
   isValidGuess,
   generateHint
 } from '../utils/1a2b';
-import { joinGame, make1A2BGuess } from '../services/GameService';
+import { inviteeLabel, isInvitedPlayer, joinGame, make1A2BGuess } from '../services/GameService';
 import '../styles/Game1A2B.css';
 
 const summaryFor = (game, myRole, winnerName) => {
@@ -73,8 +73,9 @@ const Game1A2B = () => {
       setActionError(null);
       await joinGame(gameId, {
         uid: currentUser.uid,
-        displayName: currentUser.displayName || currentUser.email,
-        email: currentUser.email
+        displayName: currentUser.displayName || currentUser.email || '玩家',
+        email: currentUser.email,
+        emailVerified: currentUser.emailVerified
       });
     } catch (err) {
       console.error('Error joining game:', err);
@@ -185,10 +186,7 @@ const Game1A2B = () => {
   const isPlayer1 = Boolean(currentUser) && game.player1.uid === currentUser.uid;
   const isPlayer2 = Boolean(currentUser) && game.player2?.uid === currentUser.uid;
   const myRole = isPlayer1 ? 'player1' : isPlayer2 ? 'player2' : null;
-  const isInvited = Boolean(
-    currentUser && !isPlayer1 && game.invitedEmail &&
-    (currentUser.email || '').toLowerCase() === game.invitedEmail
-  );
+  const isInvited = Boolean(currentUser && !isPlayer1 && isInvitedPlayer(game, currentUser));
   const isMyTurn = game.status === 'active' && myRole === game.currentTurn;
 
   // Get player names for display
@@ -236,7 +234,7 @@ const Game1A2B = () => {
                     {isInvited ? (
                       <button className="join-button" onClick={handleJoin}>加入對局</button>
                     ) : isPlayer1 ? (
-                      <span>等待 {game.invitedEmail} 加入，可把本頁網址傳給對方</span>
+                      <span>等待 {inviteeLabel(game)} 加入，可把本頁網址傳給對方</span>
                     ) : (
                       <span>等待受邀玩家加入</span>
                     )}

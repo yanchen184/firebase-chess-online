@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { createGame } from '../services/GameService';
+import { createGame, parseInvite } from '../services/GameService';
 import '../styles/GameSelection.css';
 
 /**
@@ -44,15 +44,18 @@ const GameSelection = () => {
       return;
     }
     
-    if (!opponentEmail || !opponentEmail.includes('@')) {
-      setError('請輸入有效的對手郵箱');
+    let invite;
+    try {
+      invite = parseInvite(opponentEmail);
+    } catch {
+      setError('請輸入有效的對手 email 或玩家代碼');
       return;
     }
-    
+
     try {
       setLoading(true);
       setError('');
-      
+
       // Create a game with specified type
       const gameId = await createGame(
         {
@@ -60,10 +63,10 @@ const GameSelection = () => {
           displayName: currentUser.displayName || '玩家1',
           email: currentUser.email
         },
-        { email: opponentEmail },
+        invite.invitedUid ? { uid: invite.invitedUid } : { email: invite.invitedEmail },
         selectedGame
       );
-      
+
       // Navigate to the created game
       navigate(`/games/${gameId}`);
     } catch (err) {
@@ -102,13 +105,14 @@ const GameSelection = () => {
         <h3>邀請對手</h3>
         <form onSubmit={handleCreateGame}>
           <div className="form-group">
-            <label htmlFor="opponent-email">對手郵箱</label>
+            <label htmlFor="opponent-email">對手 email 或玩家代碼</label>
             <input
               id="opponent-email"
-              type="email"
+              type="text"
+              autoComplete="off"
               value={opponentEmail}
               onChange={(e) => setOpponentEmail(e.target.value)}
-              placeholder="輸入對手的郵箱地址"
+              placeholder="密碼帳號填 email；大廳帳號填對方「我的對局」頁上的玩家代碼"
               required
             />
           </div>
