@@ -80,7 +80,7 @@
 #### Scenario: 推送到 main（CI-02）
 
 - **WHEN** 推送到 `main`
-- **THEN** 上述步驟通過後在 `server/` 執行 `wrangler deploy`
+- **THEN** 上述步驟通過後在 `server/` 執行 `wrangler deploy`；repo 沒有 `CLOUDFLARE_API_TOKEN` secret 時跳過部署
 
 ### Requirement: 兩人對局 E2E
 
@@ -90,6 +90,11 @@
 
 - **WHEN** 本機以 `wrangler dev` 跑大廳（8799）與西洋棋 Worker（8788），執行 `python e2e/lobby_match.py <輸出目錄>`
 - **THEN** 桌機 1440px 與手機 390px 兩個帳號經大廳註冊登入、重放票證／別款遊戲票證／竄改 sub 被拒、以玩家代碼建局、受邀者加入、沒輪到的一方走不動、f3 e5 g4 Qh4# 雙方同步將死、重新整理仍是終局、登出清掉大廳 session 與本機 token，十一項全部通過
+
+#### Scenario: 正式站（E2E-02）
+
+- **WHEN** 設 `CHESS_BASE_URL=https://chess.yanchen.app/`、`LOBBY_ORIGIN=https://game.yanchen.app`，以 `E2E_MING_EMAIL`、`E2E_HUA_EMAIL` 指定兩個既有測試帳號或直接註冊兩個新測試帳號，執行 `python e2e/lobby_match.py <輸出目錄>`
+- **THEN** 兩個帳號在 game.yanchen.app 登入後自動回到 chess.yanchen.app，導覽列顯示大廳暱稱，其餘檢查與 E2E-01 相同，十一項全部通過
 
 ### Requirement: 個人資料
 
@@ -118,8 +123,12 @@
 | SERVER-02 | 來源檢查 | 通過 |
 | SERVER-03 | 即時更新 | 通過 |
 | E2E-01 | 本機兩人對局 | 通過（2026-12-08） |
+| E2E-02 | 正式站兩人對局 | 通過（2026-12-08，11/11） |
 
 限制：
 
 - 大廳登入後只導回 https 的遊戲網址；本機 http 測試時 `e2e/lobby_match.py` 自行開回西洋棋。
 - 沒有畫面連到 `/profile`。
+- 大廳註冊每個 IP 每小時 10 次；若遇註冊上限，正式站驗收可用 `E2E_MING_EMAIL`、`E2E_HUA_EMAIL` 重用既有測試帳號。
+- `e2e/lobby_match.py` 直接呼叫 API 時帶 `User-Agent: chess-e2e/1.0`；chess.yanchen.app 對 `Python-urllib` 預設 UA 回 Cloudflare 1010。
+- 目前 repo 沒有 `CLOUDFLARE_API_TOKEN`，正式部署在合併後於 `server/` 手動執行 `npx -y wrangler@4.171.1 deploy`。

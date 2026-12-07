@@ -5,7 +5,8 @@
   CHESS_BASE_URL  西洋棋網址（預設 http://localhost:8788/）
   LOBBY_ORIGIN    大廳網址（預設 http://localhost:8799）
   LOBBY_PASSWORD  測試帳號密碼（預設 lobbypass123）
-腳本會在大廳註冊兩個 e2e-*@example.test 帳號。
+  E2E_MING_EMAIL、E2E_HUA_EMAIL  兩個都有設時改用這兩個既有大廳帳號登入，不註冊
+沒設既有帳號時，腳本會在大廳註冊兩個 e2e-*@example.test 帳號。
 """
 import base64
 import json
@@ -27,8 +28,9 @@ CHESS_URL = re.compile(r"#/chess/[A-Za-z0-9_-]+$")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e-output")
 OUT.mkdir(parents=True, exist_ok=True)
 STAMP = str(int(time.time()))
-MING = {"name": "棋士阿明", "email": f"e2e-ming-{STAMP}@example.test"}
-HUA = {"name": "棋士小華", "email": f"e2e-hua-{STAMP}@example.test"}
+EXISTING = bool(os.environ.get("E2E_MING_EMAIL") and os.environ.get("E2E_HUA_EMAIL"))
+MING = {"name": "棋士阿明", "email": os.environ.get("E2E_MING_EMAIL") or f"e2e-ming-{STAMP}@example.test"}
+HUA = {"name": "棋士小華", "email": os.environ.get("E2E_HUA_EMAIL") or f"e2e-hua-{STAMP}@example.test"}
 results = []
 pages = {}
 
@@ -72,7 +74,8 @@ def moves_count(page, n):
 
 def post_session(ticket):
     req = urllib.request.Request(f"{API}/session", method="POST", data=b"{}",
-                                 headers={"Authorization": f"Bearer {ticket}", "content-type": "application/json"})
+                                 headers={"Authorization": f"Bearer {ticket}", "content-type": "application/json",
+                                          "User-Agent": "chess-e2e/1.0"})
     try:
         with urllib.request.urlopen(req) as res:
             return res.status, json.load(res)
@@ -124,12 +127,15 @@ with sync_playwright() as p:
         shot(page, f"{prefix}-01-chess-login")
         page.get_by_role("button", name="用遊戲王大廳帳號登入").click()
         page.wait_for_url(re.compile(re.escape(LOBBY) + r"/login"), timeout=20000)
-        page.locator("#tab-register").click()
-        form = page.locator("#form-register")
-        form.locator("input[name=name]").fill(user["name"])
+        if EXISTING:
+            form = page.locator("#form-login")
+        else:
+            page.locator("#tab-register").click()
+            form = page.locator("#form-register")
+            form.locator("input[name=name]").fill(user["name"])
         form.locator("input[name=email]").fill(user["email"])
         form.locator("input[name=password]").fill(PASSWORD)
-        shot(page, f"{prefix}-02-lobby-register")
+        shot(page, f"{prefix}-02-lobby-{'login' if EXISTING else 'register'}")
         form.locator("button[type=submit]").click()
         page.wait_for_url(lambda url: "/login" not in url, timeout=20000)
         if BASE.startswith("https://"):
@@ -138,6 +144,7 @@ with sync_playwright() as p:
             # 大廳登入後只導回 https 的遊戲網址，本機 http 由腳本開回西洋棋
             page.goto(BASE)
         expect(page.get_by_role("heading", name="我的對局")).to_be_visible(timeout=20000)
+        expect(page.locator("nav").get_by_text(user["name"])).to_be_visible()
         assert len(store) == 1, store
         code = page.get_by_test_id("player-code").inner_text()
         assert re.fullmatch(r"[0-9a-f-]{36}", code), code
@@ -146,7 +153,7 @@ with sync_playwright() as p:
 
     def step_login_desk():
         codes["ming"] = lobby_login(d, MING, "desk", tickets["desk"])
-    check("桌機 1440：西洋棋 → 大廳註冊 → 自動回西洋棋並換到 session，顯示玩家代碼", step_login_desk)
+    check("桌機 1440：西洋棋 → 大廳登入或註冊 → 自動回西洋棋並換到 session，顯示暱稱與玩家代碼", step_login_desk)
 
     def step_login_phone():
         codes["hua"] = lobby_login(m, HUA, "phone", tickets["phone"])
