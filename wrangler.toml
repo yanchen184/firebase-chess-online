@@ -1,8 +1,0 @@
-name = "chess"
-compatibility_date = "2026-11-01"
-workers_dev = false
-routes = [{ pattern = "chess.yanchen.app", custom_domain = true }]
-
-[assets]
-directory = "./build"
-not_found_handling = "single-page-application"

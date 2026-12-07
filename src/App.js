@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { getGame } from './services/GameService';
 
 import Login from './pages/Login';
-import Register from './pages/Register';
 import Games from './pages/Games';
 import Game from './pages/Game';
 import Game1A2B from './pages/Game1A2B';
@@ -24,18 +22,11 @@ const GameTypeRouter = () => {
 
   useEffect(() => {
     let active = true;
-    getDoc(doc(db, 'games', gameId))
-      .then((snapshot) => {
-        if (!active) return;
-        if (!snapshot.exists()) {
-          setRedirect('/games');
-          return;
-        }
-        const gameType = snapshot.data().gameType || 'chess';
-        setRedirect(gameType === '1a2b' ? `/1a2b/${gameId}` : `/chess/${gameId}`);
+    getGame(gameId)
+      .then(({ game }) => {
+        if (active) setRedirect(game.gameType === '1a2b' ? `/1a2b/${gameId}` : `/chess/${gameId}`);
       })
-      .catch((error) => {
-        console.error('Error getting game:', error);
+      .catch(() => {
         if (active) setRedirect('/games');
       });
     return () => {
@@ -56,7 +47,7 @@ const App = () => (
       <Routes>
         <Route path="/" element={<PrivateRoute><Games /></PrivateRoute>} />
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/register" element={<Navigate to="/login" replace />} />
         <Route path="/games" element={<PrivateRoute><Games /></PrivateRoute>} />
         <Route path="/games/new" element={<PrivateRoute><GameSelection /></PrivateRoute>} />
         <Route path="/games/:gameId" element={<PrivateRoute><GameTypeRouter /></PrivateRoute>} />

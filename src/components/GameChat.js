@@ -1,87 +1,41 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { onSnapshot, collection, addDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase';
 import { useAuth } from '../hooks/useAuth';
+import { sendChatMessage } from '../services/GameService';
 import '../styles/GameChat.css';
 
+const MAX_MESSAGE_LENGTH = 300;
+
 /**
- * Game chat component allows players and spectators to chat during a game
- * @param {Object} props - Component props
- * @param {string} props.gameId - The ID of the current game
- * @param {Object} props.game - The game object
+ * 對局聊天：訊息由對局伺服器推送，送出時伺服器決定發話者與身分（白方、黑方、觀眾）。
+ * @param {{gameId: string, game: Object, messages: Array<Object>}} props
  */
-const GameChat = ({ gameId, game }) => {
-  const [messages, setMessages] = useState([]);
+const GameChat = ({ gameId, messages }) => {
   const [newMessage, setNewMessage] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
   const { currentUser } = useAuth();
   const bottomRef = useRef(null);
-  
-  // 西洋棋對局用 whitePlayer／blackPlayer，1A2B 對局只有 player1／player2。
-  const seatOf = (seat) => Boolean(currentUser && game[seat]?.uid === currentUser.uid);
-  const playerStatus = game.gameType === '1a2b'
-    ? (seatOf('player1') ? 'player1' : seatOf('player2') ? 'player2' : 'spectator')
-    : (seatOf('whitePlayer') ? 'white' : seatOf('blackPlayer') ? 'black' : 'spectator');
-  
-  // Fetch messages from Firestore
+
   useEffect(() => {
-    if (!gameId) return;
-    
-    const messagesQuery = query(
-      collection(db, 'games', gameId, 'messages'),
-      orderBy('timestamp', 'asc')
-    );
-    
-    const unsubscribe = onSnapshot(
-      messagesQuery,
-      (snapshot) => {
-        const messageList = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        }));
-        setMessages(messageList);
-        setLoading(false);
-      },
-      (err) => {
-        console.error('Error getting chat messages:', err);
-        setError('無法載入聊天訊息');
-        setLoading(false);
-      }
-    );
-    
-    return () => unsubscribe();
-  }, [gameId]);
-  
-  // Auto-scroll to the bottom when new messages arrive
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [messages]);
-  
-  // Send a new message
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    
-    if (!currentUser || !newMessage.trim()) return;
-    
+    const text = newMessage.trim();
+    if (!currentUser || !text || sending) return;
+    setSending(true);
     try {
-      await addDoc(collection(db, 'games', gameId, 'messages'), {
-        text: newMessage.trim(),
-        uid: currentUser.uid,
-        displayName: currentUser.displayName || '匿名用戶',
-        photoURL: currentUser.photoURL || null,
-        playerStatus,
-        timestamp: serverTimestamp()
-      });
-      
-      // Clear the input field
+      setError(null);
+      await sendChatMessage(gameId, text);
       setNewMessage('');
     } catch (err) {
-      console.error('Error sending message:', err);
-      setError('無法發送訊息');
+      setError(`無法發送訊息：${err.message}`);
+    } finally {
+      setSending(false);
     }
   };
-  
+
   // Generate system messages for game events
   const getSystemMessage = (message) => {
     // Check if it's a system message
@@ -132,11 +86,6 @@ const GameChat = ({ gameId, game }) => {
     
     return null;
   };
-  
-  // Loading state
-  if (loading) {
-    return <div className="game-chat loading">載入聊天中...</div>;
-  }
   
   return (
     <div className="game-chat">
@@ -202,11 +151,13 @@ const GameChat = ({ gameId, game }) => {
           onChange={(e) => setNewMessage(e.target.value)}
           placeholder="輸入訊息..."
           className="message-input"
+          maxLength={MAX_MESSAGE_LENGTH}
+          aria-label="聊天訊息"
         />
         <button 
           type="submit" 
           className="send-button"
-          disabled={!newMessage.trim()}
+          disabled={!newMessage.trim() || sending}
         >
           發送
         </button>

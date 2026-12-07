@@ -16,9 +16,8 @@ const Navbar = () => {
   const handleLogout = async () => {
     try {
       await logout();
+    } finally {
       navigate('/login', { replace: true });
-    } catch (error) {
-      console.error('Error logging out:', error);
     }
   };
 
@@ -38,7 +37,7 @@ const Navbar = () => {
               <>
                 <li className="px-2">
                   <span className="text-gray-300">
-                    {currentUser.displayName || currentUser.email}
+                    {currentUser.displayName}
                   </span>
                 </li>
                 <li>
@@ -46,23 +45,16 @@ const Navbar = () => {
                     onClick={handleLogout}
                     className="text-gray-300 hover:text-white"
                   >
-                    Logout
+                    登出
                   </button>
                 </li>
               </>
             ) : (
-              <>
-                <li>
-                  <Link to="/login" className="text-gray-300 hover:text-white">
-                    Login
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/register" className="text-gray-300 hover:text-white">
-                    Register
-                  </Link>
-                </li>
-              </>
+              <li>
+                <Link to="/login" className="text-gray-300 hover:text-white">
+                  登入
+                </Link>
+              </li>
             )}
           </ul>
         </nav>

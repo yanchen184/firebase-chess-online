@@ -1,5 +1,7 @@
 # 西洋棋現況基線
 
+> 2026-12-08 起，對局與登入改由 Cloudflare Worker `chess`（分支 `cf-server`）處理，Firebase Auth、Firestore、Cloud Functions 與 emulator 流程已移除。本報告保留當時的紀錄，現況以 `openspec/specs/` 與 README 為準。
+
 基線調查的程式基準為 `9b38bd3`，驗證日期 2026-12-05。2026-12-06 在分支 `yanchen184/fix-chess-online-match` 修復入口、建局、加入與鎖檔，同日再修規則、受邀者身分、手機聊天、個人資料與 1A2B 對局頁，第三次修舊存檔相容、升變把關、1A2B 答案後端化與對局頁，結果見「修復結果」；其餘段落仍是基線當時的紀錄。
 
 **查過的位置都沒有可用的線上版；目前程式啟動後是空白頁。排除入口問題後，兩人對局可以玩到將死。**
@@ -109,7 +111,7 @@ CI=true npm run build
 npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 ```
 
-兩人 E2E 的 emulator 步驟見 README「本機 emulator」。
+兩人 E2E 現行步驟見 README「本機端到端」。
 
 重測 `react-chess-game`，需要 Python Playwright 與 Chrome。先把 `WORK` 設成 repo 外的空資料夾：
 

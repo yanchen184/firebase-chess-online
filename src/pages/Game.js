@@ -1,18 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { onSnapshot, doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase';
 import { useAuth } from '../hooks/useAuth';
+import { useGameRoom } from '../hooks/useGameRoom';
 import ChessBoard from '../components/ChessBoard';
 import GameChat from '../components/GameChat';
 import SpectatorsList from '../components/SpectatorsList';
-import { 
+import {
   joinGame,
   makeChessMove,
-  resignChessGame,
-  offerDraw,
-  acceptDraw,
-  declineDraw,
+  resignGame,
+  respondDraw,
   inviteeLabel,
   isInvitedPlayer
 } from '../services/GameService';
@@ -22,181 +19,38 @@ const Game = () => {
   const { gameId } = useParams();
   const { currentUser } = useAuth();
   const navigate = useNavigate();
-  
-  const [game, setGame] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { game, messages, spectators, loading, error, applyGame } = useGameRoom(gameId);
+
   const [actionError, setActionError] = useState(null);
   const [showChat, setShowChat] = useState(false);
   const chatRef = useRef(null);
-  
-  // Subscribe to game updates
-  useEffect(() => {
-    if (!gameId) return;
-    
-    const unsubscribe = onSnapshot(
-      doc(db, 'games', gameId),
-      (doc) => {
-        if (doc.exists()) {
-          setGame({ id: doc.id, ...doc.data() });
-          setLoading(false);
-        } else {
-          setError('找不到遊戲');
-          setLoading(false);
-        }
-      },
-      (err) => {
-        console.error('Error getting game:', err);
-        setError('無法載入遊戲');
-        setLoading(false);
-      }
-    );
-    
-    return () => unsubscribe();
-  }, [gameId]);
-  
-  const playerProfile = () => ({
-    uid: currentUser.uid,
-    displayName: currentUser.displayName || currentUser.email || '玩家',
-    email: currentUser.email,
-    emailVerified: currentUser.emailVerified
-  });
 
-  const handleJoin = async () => {
+  const runAction = async (action, failure) => {
     if (!game || !currentUser) return;
     try {
       setActionError(null);
-      await joinGame(gameId, playerProfile());
+      applyGame(await action());
     } catch (err) {
-      console.error('Error joining game:', err);
-      setActionError('無法加入對局：' + err.message);
+      setActionError(`${failure}：${err.message}`);
     }
   };
 
-  // ChessBoard 回報的 newBoard 只用於畫面；實際棋盤由服務層依存檔局面重算。
-  const handleMove = async (from, to, piece, newBoard, moveInfo) => {
-    if (!game || !currentUser) return;
-    try {
-      setActionError(null);
-      const { notation, outcome } = await makeChessMove(
-        gameId,
-        { from, to, promotionPiece: moveInfo?.promotionPiece },
-        currentUser.uid
-      );
-      await addSystemMessage('move', {
-        player: piece.color === 'white' ? game.white : game.black,
-        move: notation
-      });
-      if (outcome) {
-        await addSystemMessage('game-result', {
-          result: outcome.winner === 'draw' ? '和棋' : `${outcome.winner === 'white' ? game.white : game.black} 獲勝`,
-          reason: outcome.reason
-        });
-      }
-    } catch (err) {
-      console.error('Error making move:', err);
-      setActionError('無法更新遊戲：' + err.message);
-    }
+  const handleJoin = () => runAction(() => joinGame(gameId), '無法加入對局');
+
+  // ChessBoard 算出的 newBoard 只用於畫面；伺服器依存檔局面重算棋盤與勝負。
+  const handleMove = (from, to, piece, newBoard, moveInfo) =>
+    runAction(() => makeChessMove(gameId, { from, to, promotionPiece: moveInfo?.promotionPiece }), '無法走這步');
+
+  const handleResign = () => runAction(() => resignGame(gameId), '無法投降');
+
+  // 對手已提和就接受，否則提出和棋
+  const handleDrawOffer = () => {
+    const opponentOffered = game?.drawOfferBy && game.drawOfferBy !== (game.whitePlayer.uid === currentUser?.uid ? 'white' : 'black');
+    return runAction(() => respondDraw(gameId, opponentOffered ? 'accept' : 'offer'), '無法處理和棋要求');
   };
 
-  // Add system message to chat
-  const addSystemMessage = async (type, data) => {
-    try {
-      await addDoc(collection(db, 'games', gameId, 'messages'), {
-        isSystem: true,
-        type,
-        ...data,
-        timestamp: serverTimestamp()
-      });
-    } catch (err) {
-      console.error('Error adding system message:', err);
-    }
-  };
-  
-  // Allow players to resign
-  const handleResign = async () => {
-    if (!game || !currentUser) return;
-    
-    // Make sure the user is a player in this game
-    const isWhitePlayer = game.whitePlayer.uid === currentUser.uid;
-    const isBlackPlayer = game.blackPlayer.uid === currentUser.uid;
-    
-    if (!isWhitePlayer && !isBlackPlayer) return;
-    
-    try {
-      const resigningColor = isWhitePlayer ? 'white' : 'black';
-      const resigningPlayer = isWhitePlayer ? game.white : game.black;
-      
-      // Add system message for resignation
-      await addSystemMessage('resignation', {
-        player: resigningPlayer
-      });
-      
-      await resignChessGame(gameId, resigningColor);
-    } catch (err) {
-      console.error('Error resigning game:', err);
-      setActionError('無法投降');
-    }
-  };
-  
-  // Allow players to offer or accept a draw
-  const handleDrawOffer = async () => {
-    if (!game || !currentUser) return;
-    
-    // Make sure the user is a player in this game
-    const isWhitePlayer = game.whitePlayer.uid === currentUser.uid;
-    const isBlackPlayer = game.blackPlayer.uid === currentUser.uid;
-    
-    if (!isWhitePlayer && !isBlackPlayer) return;
-    
-    try {
-      // If there's already a draw offer from the opponent, accept it
-      if (
-        (isWhitePlayer && game.drawOfferBy === 'black') ||
-        (isBlackPlayer && game.drawOfferBy === 'white')
-      ) {
-        // Add system message for draw agreement
-        await addSystemMessage('draw-accepted', {
-          player: isWhitePlayer ? game.white : game.black
-        });
-        
-        await acceptDraw(gameId);
-      } else {
-        // Otherwise, offer a draw
-        const offeringColor = isWhitePlayer ? 'white' : 'black';
-        
-        // Add system message for draw offer
-        await addSystemMessage('draw-offer', {
-          player: isWhitePlayer ? game.white : game.black
-        });
-        
-        await offerDraw(gameId, offeringColor);
-      }
-    } catch (err) {
-      console.error('Error with draw offer:', err);
-      setActionError('無法處理和棋要求');
-    }
-  };
-  
-  // Decline a draw offer
-  const handleDeclineDraw = async () => {
-    if (!game || !currentUser) return;
-    
-    try {
-      // Add system message for declining draw
-      const decliningPlayer = game.whitePlayer.uid === currentUser.uid ? game.white : game.black;
-      
-      await addSystemMessage('draw-declined', {
-        player: decliningPlayer
-      });
-      
-      await declineDraw(gameId);
-    } catch (err) {
-      console.error('Error declining draw:', err);
-      setActionError('無法拒絕和棋要求');
-    }
-  };
-  
+  const handleDeclineDraw = () => runAction(() => respondDraw(gameId, 'decline'), '無法拒絕和棋要求');
+
   // Toggle chat visibility on mobile
   const toggleChat = () => {
     setShowChat(!showChat);
@@ -357,7 +211,7 @@ const Game = () => {
         
         <div className="main-content">
           <div className="left-column">
-            <SpectatorsList gameId={gameId} game={game} />
+            <SpectatorsList spectators={spectators} />
           
             <div className="board-with-notation">
               <ChessBoard 
@@ -385,7 +239,7 @@ const Game = () => {
           </div>
           
           <div ref={chatRef} className={`right-column ${showChat ? 'show' : ''}`}>
-            <GameChat gameId={gameId} game={game} />
+            <GameChat gameId={gameId} game={game} messages={messages} />
           </div>
         </div>
       </div>

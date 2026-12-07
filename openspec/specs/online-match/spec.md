@@ -2,7 +2,7 @@
 
 ## Purpose
 
-規定兩位玩家透過 Firestore 對戰的流程。程式基準為分支 `yanchen184/fix-chess-online-match`（PR #1）。本檔描述目前行為。
+規定兩位玩家透過對局伺服器（Cloudflare Worker `chess`）對戰的流程。程式基準為分支 `cf-server`。本檔描述目前行為。
 
 ## Requirements
 
@@ -47,7 +47,7 @@
 #### Scenario: 投降訊息（MATCH-17）
 
 - **WHEN** 一方投降
-- **THEN** 聊天室系統訊息為「<投降方> 投降了」
+- **THEN** 聊天室依序出現系統訊息「<投降方> 投降了」與「遊戲結束: <對手> 獲勝 - Resignation」
 
 #### Scenario: 50 步和棋（MATCH-16）
 
@@ -76,7 +76,7 @@
 #### Scenario: 觀戰（MATCH-08）
 
 - **WHEN** 非玩家開啟對局後離開
-- **THEN** 開啟期間列為觀眾且不能走棋，離開後觀眾紀錄移除
+- **THEN** 開啟期間經 WebSocket 列為觀眾且不能走棋，離開後連線關閉、觀眾名單移除
 
 #### Scenario: 觀戰中有人走棋（MATCH-09）
 
@@ -100,59 +100,55 @@
 #### Scenario: 着法記錄（MATCH-10）
 
 - **WHEN** 走 f3、e5、g4、Qh4
-- **THEN** 對局文件的 notation 為 `f3, e5, g4, Qh4#`，「着法記錄」顯示同樣內容
+- **THEN** 伺服器存的 notation 為 `f3, e5, g4, Qh4#`，「着法記錄」顯示同樣內容
 
-#### Scenario: 寫入失敗（MATCH-11）
+#### Scenario: 連不上伺服器（MATCH-11）
 
-- **WHEN** 棋步寫入失敗
-- **THEN** 顯示「無法更新遊戲」，棋盤仍在，聊天室沒有走棋訊息
+- **WHEN** 送出棋步時連不上對局伺服器
+- **THEN** 顯示錯誤，棋盤仍在，對局沒變
 
-### Requirement: 服務層把關
+### Requirement: 伺服器把關
 
-系統 SHALL 在服務層以 transaction 驗證棋步與加入者。
+系統 SHALL 由對局伺服器依存檔局面驗證棋步、加入者與輪次，並自行算出棋盤、記譜與勝負，不採用用戶端的結果（`server/src/rules.js:118`）。
 
 #### Scenario: 不合法棋步（MATCH-13）
 
-- **WHEN** 直接呼叫服務送出非輪次、不合法或非玩家的棋步
-- **THEN** 拒絕，沒有寫入棋步
+- **WHEN** 直接呼叫 `/api/games/:id/move` 送出非輪次、不合法、讓自己被將軍或非玩家的棋步
+- **THEN** 回錯誤（「還沒輪到你」「不合法的棋步」「你不是這局的玩家」），對局不變
 
 #### Scenario: 加入限制（MATCH-14）
 
-- **WHEN** 未受邀者或建局者加入
-- **THEN** 拒絕；受邀者 email 大小寫不同仍可加入；email 邀請只認密碼帳號或 `email_verified` 為 `true` 的帳號（見 lobby-account「可信 email」）
+- **WHEN** 未受邀者或建局者呼叫 `/api/games/:id/join`
+- **THEN** 回 403「你不是這局的受邀玩家」或 409「不能加入自己建立的對局」
 
 #### Scenario: 建局檢查（MATCH-15）
 
-- **WHEN** 邀請自己或 email 格式錯誤
-- **THEN** 拒絕建局
+- **WHEN** 邀請自己或玩家代碼格式錯誤
+- **THEN** 回 400，不建局
+
+#### Scenario: 服務層升變（MATCH-23）
+
+- **WHEN** 兵走到底線沒指定升變棋子、指定馬，或吃子同時升變
+- **THEN** 沒指定升為后；着法記成 `=Q`／`=N`
+
+#### Scenario: 不合法升變（MATCH-24）
+
+- **WHEN** 指定升為王、兵或不存在的棋子
+- **THEN** 回 400「升變棋子不合法」，對局不變
 
 ### Requirement: 局面紀錄
 
 系統 SHALL 以精簡字串記錄每個局面，供三次重複比對。
 
-#### Scenario: 局面鍵大小（MATCH-18）
+#### Scenario: 局面鍵（MATCH-18）
 
 - **WHEN** 每走一步
-- **THEN** `boardPositions` 追加一筆局面鍵（64 格、輪到方、易位權、過路兵格，約 75 bytes）；整份文件每步增加不到 500 bytes（實測 444）
+- **THEN** `boardPositions` 追加一筆局面鍵（64 格、輪到方、易位權、過路兵格）
 
 #### Scenario: 舊存檔相容（MATCH-22）
 
-- **WHEN** 對局的 `boardPositions` 是修正前的 `{ board, enPassantTarget }` 物件陣列
-- **THEN** 仍可繼續走棋；寫入時整份紀錄轉成局面鍵，三次重複判定延續舊紀錄計數
-
-### Requirement: 升變
-
-系統 SHALL 讓兵走到底線時升為后、車、象或馬。
-
-#### Scenario: 服務層升變（MATCH-23）
-
-- **WHEN** 兵走到底線沒指定棋子、指定馬、或吃子同時升變
-- **THEN** 沒指定時升為后；吃子並升馬時 `lastMove` 記錄升變棋子與被吃的子；着法記為 `a8=Q`、`bxc8=N`
-
-#### Scenario: 不合法升變（MATCH-24）
-
-- **WHEN** 直接呼叫服務要求升為王、兵或不存在的棋子
-- **THEN** 以 `Invalid promotion piece` 拒絕，棋局不變
+- **WHEN** 對局的 `boardPositions` 是舊版的 `{ board, enPassantTarget }` 物件陣列
+- **THEN** 仍可繼續走棋，紀錄轉成局面鍵並延續三次重複判定
 
 #### Scenario: 從畫面升變（MATCH-25）
 
@@ -161,7 +157,7 @@
 
 ## Evidence and limits
 
-測試檔：`src/__tests__/onlineMatch.test.js`。MATCH-01、02、03、20、21 與重新整理後重連另由 `e2e/two_player_match.py` 在 emulator 以兩個瀏覽器實測；MATCH-21 只有 E2E。
+測試檔：`src/__tests__/onlineMatch.test.js`（前端接 `src/testSupport/fakeServer.js`，在 jsdom 裡執行同一份 `server/src` 的 `ChessHub` 與 `handleApi`）、`server/test/rules.test.js`、`server/test/api.test.js`。MATCH-01、02、03、10 另由 `e2e/lobby_match.py` 在真的大廳與 Worker 上以兩個瀏覽器實測。
 
 | 編號 | 條件 | 狀態 |
 |---|---|---|
@@ -175,23 +171,23 @@
 | MATCH-08 | 觀戰 | 通過 |
 | MATCH-09 | 觀戰中有人走棋 | 通過 |
 | MATCH-10 | 着法記錄 | 通過 |
-| MATCH-11 | 寫入失敗 | 通過 |
+| MATCH-11 | 連不上伺服器 | 通過 |
 | MATCH-12 | 提和後繼續走棋 | 通過 |
-| MATCH-13 | 不合法棋步 | 通過 |
-| MATCH-14 | 加入限制 | 通過 |
-| MATCH-15 | 建局檢查 | 通過 |
-| MATCH-16 | 50 步和棋 | 通過 |
+| MATCH-13 | 不合法棋步 | 通過（`server/test/rules.test.js`） |
+| MATCH-14 | 加入限制 | 通過（`server/test/rules.test.js`） |
+| MATCH-15 | 建局檢查 | 通過（`server/test/rules.test.js`） |
+| MATCH-16 | 50 步和棋 | 通過（`server/test/rules.test.js`） |
 | MATCH-17 | 投降訊息 | 通過 |
-| MATCH-18 | 局面鍵大小 | 通過 |
-| MATCH-19 | 三次重複和棋 | 通過 |
+| MATCH-18 | 局面鍵 | 通過（`server/test/rules.test.js`） |
+| MATCH-19 | 三次重複和棋 | 通過（`server/test/rules.test.js`） |
 | MATCH-20 | 受邀者加入前 | 通過 |
-| MATCH-21 | 手機版聊天 | 通過（E2E） |
-| MATCH-22 | 舊存檔相容 | 通過 |
-| MATCH-23 | 服務層升變 | 通過 |
-| MATCH-24 | 不合法升變 | 通過 |
+| MATCH-21 | 手機版聊天 | 本分支未重測（版面未改） |
+| MATCH-22 | 舊存檔相容 | 通過（`server/test/rules.test.js`） |
+| MATCH-23 | 服務層升變 | 通過（`server/test/rules.test.js`） |
+| MATCH-24 | 不合法升變 | 通過（`server/test/rules.test.js`） |
 | MATCH-25 | 從畫面升變 | 通過 |
 
-讀碼或 E2E 觀察得出、未寫成測試：
+讀碼得出、未寫成測試：
 
 - 升變視窗沒有取消。
-- `moves`、`notation` 等欄位仍隨每步增長，文件沒有上限保護；依每步 444 bytes 推算約兩千多步才接近 1 MiB，未實測。
+- `moves`、`notation` 隨每步增長，對局存檔沒有上限保護。
