@@ -1,4 +1,4 @@
-/** 測試用的大廳 SDK 包裝（取代 src/lobby.js）。票證格式是「ticket:<大廳帳號 id>」，由 fakeFunctions 的 lobbyLogin 驗證。 */
+/** 測試用的大廳 SDK 包裝（取代 src/lobby.js）。票證格式是「ticket:<大廳帳號 id>:<序號>」，每次取票序號遞增，由 fakeFunctions 的 lobbyLogin 驗證。 */
 export const LOBBY_GAME_ID = 'chess';
 export const LOBBY_UID_PREFIX = 'lobby-';
 
@@ -17,13 +17,16 @@ export const resetLobby = () => {
 };
 export const readLobbyCalls = () => ({ loginRedirects, logouts });
 
+let ticketSerial = 0;
+
 const unreachable = () => Promise.reject(new Error('Failed to fetch dynamically imported module'));
 
 export const lobbySession = async () => (state.unavailable ? unreachable() : state.user);
 export const lobbyTicket = async () => {
   if (state.unavailable) return unreachable();
   if (!state.user) throw new Error('請先登入。');
-  return state.ticket || `ticket:${state.user.id}`;
+  ticketSerial += 1;
+  return state.ticket || `ticket:${state.user.id}:${ticketSerial}`;
 };
 export const goToLobbyLogin = async () => {
   loginRedirects += 1;

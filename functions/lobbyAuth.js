@@ -12,6 +12,7 @@ const CLOCK_SKEW_SECONDS = 30;
 const JWKS_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_NAME = '大廳玩家';
 const TICKET_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const JTI_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 class TicketError extends Error {
   constructor(message) {
@@ -37,7 +38,7 @@ function decodeJson(segment) {
 /**
  * @param {string} ticket
  * @param {{ issuer: string, audience: string, keys: () => Promise<object[]>, nowSeconds?: () => number }} options
- * @returns {Promise<{ id: string, name: string, email: string | null, emailVerified: boolean }>}
+ * @returns {Promise<{ id: string, name: string, email: string | null, emailVerified: boolean, jti: string, expiresAt: number }>}
  */
 async function verifyTicket(ticket, options) {
   if (typeof ticket !== 'string' || ticket.length > MAX_TICKET_LENGTH || !TICKET_PATTERN.test(ticket)) {
@@ -67,10 +68,12 @@ async function verifyTicket(ticket, options) {
   if (typeof payload.exp !== 'number' || payload.exp + CLOCK_SKEW_SECONDS < now) throw new TicketError('票證已過期');
   if (typeof payload.iat === 'number' && payload.iat - CLOCK_SKEW_SECONDS > now) throw new TicketError('票證時間無效');
   if (typeof payload.sub !== 'string' || payload.sub === '') throw new TicketError('票證缺少帳號');
+  if (typeof payload.jti !== 'string' || payload.jti === '') throw new TicketError('票證缺少編號');
+  if (!JTI_PATTERN.test(payload.jti)) throw new TicketError('票證編號格式不符');
 
   const name = typeof payload.name === 'string' && payload.name.trim() !== '' ? payload.name.trim() : DEFAULT_NAME;
   const email = typeof payload.email === 'string' && payload.email.trim() !== '' ? payload.email.trim().toLowerCase() : null;
-  return { id: payload.sub, name, email, emailVerified: email !== null && payload.email_verified === true };
+  return { id: payload.sub, name, email, emailVerified: email !== null && payload.email_verified === true, jti: payload.jti, expiresAt: payload.exp };
 }
 
 /** 取大廳公鑰並快取 10 分鐘；取不到時丟出 TicketError。 */

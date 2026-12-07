@@ -49,6 +49,16 @@
 - **WHEN** 票證的 `aud` 不含 `chess`、簽章不符或已過期
 - **THEN** 拒絕登入，畫面顯示「大廳帳號登入失敗：<原因>」（例如「票證不是給這款遊戲的」「票證簽章無效」「票證已過期」），不建立帳號
 
+#### Scenario: 票證只能使用一次
+
+- **WHEN** 同一個 `jti` 的票證第二次送到 `lobbyLogin`
+- **THEN** 拒絕登入，原因「票證已使用過」（`functions/lobbyLogin.js`、`functions/ticketLedger.js` 的 `lobbyTickets/{jti}`）；驗章失敗的票證不記錄 `jti`
+
+#### Scenario: 票證缺少或帶錯 jti
+
+- **WHEN** 票證沒有 `jti`，或 `jti` 不符 `[A-Za-z0-9_-]{1,128}`
+- **THEN** 拒絕登入，原因「票證缺少編號」或「票證編號格式不符」（`functions/lobbyAuth.js`）
+
 #### Scenario: email 已被其他帳號使用（LOBBY-05）
 
 - **WHEN** 票證已驗證的 email 已屬於西洋棋另一個帳號

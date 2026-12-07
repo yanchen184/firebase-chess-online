@@ -33,10 +33,15 @@ async function ensureUser(auth, uid, { name, email, emailVerified }) {
 
 /**
  * @param {{ ticket?: unknown }} data
- * @param {{ verifier: { verify: (ticket: string) => Promise<{ id: string, name: string, email: string | null, emailVerified: boolean }> }, auth: object }} deps
+ * @param {{
+ *   verifier: { verify: (ticket: string) => Promise<{ id: string, name: string, email: string | null, emailVerified: boolean, jti: string, expiresAt: number }> },
+ *   auth: object,
+ *   tickets: { consume: (jti: string, expiresAt: number) => Promise<boolean> },
+ * }} deps
+ *   tickets.consume 第一次見到 jti 時記錄並回傳 true，已記錄過回傳 false。
  * @returns {Promise<{ token: string, uid: string }>}
  */
-async function lobbyLogin(data, { verifier, auth }) {
+async function lobbyLogin(data, { verifier, auth, tickets }) {
   const ticket = data && data.ticket;
   if (typeof ticket !== 'string' || ticket === '') throw new LobbyLoginError('缺少大廳票證');
 
@@ -48,6 +53,7 @@ async function lobbyLogin(data, { verifier, auth }) {
     throw error;
   }
   if (!LOBBY_ID_PATTERN.test(account.id)) throw new LobbyLoginError('票證帳號格式不符');
+  if (!(await tickets.consume(account.jti, account.expiresAt))) throw new LobbyLoginError('票證已使用過');
 
   const uid = `${LOBBY_UID_PREFIX}${account.id}`;
   await ensureUser(auth, uid, account);

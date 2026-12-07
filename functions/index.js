@@ -5,17 +5,18 @@ const { getAuth } = require('firebase-admin/auth');
 const { GuessError, planGuess } = require('./numberGuess');
 const { createLobbyVerifier } = require('./lobbyAuth');
 const { lobbyLogin, LobbyLoginError } = require('./lobbyLogin');
+const { firestoreTicketLedger } = require('./ticketLedger');
 
 initializeApp();
 
 const LOBBY_GAME_ID = 'chess';
 let lobbyVerifier = null;
 
-/** 驗證遊戲王大廳票證，回傳對應 lobby-<帳號 id> 的 Firebase 自訂 token。 */
+/** 驗證遊戲王大廳票證（每張 jti 只能用一次），回傳對應 lobby-<帳號 id> 的 Firebase 自訂 token。 */
 exports.lobbyLogin = onCall(async (request) => {
   lobbyVerifier = lobbyVerifier || createLobbyVerifier(LOBBY_GAME_ID);
   try {
-    return await lobbyLogin(request.data, { verifier: lobbyVerifier, auth: getAuth() });
+    return await lobbyLogin(request.data, { verifier: lobbyVerifier, auth: getAuth(), tickets: firestoreTicketLedger(getFirestore()) });
   } catch (error) {
     if (error instanceof LobbyLoginError) {
       throw new HttpsError('unauthenticated', error.message);

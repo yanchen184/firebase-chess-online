@@ -88,5 +88,9 @@ service cloud.firestore {
     match /gameSecrets/{gameId} {
       allow read, write: if false;
     }
+
+    match /lobbyTickets/{jti} {
+      allow read, write: if false;
+    }
   }
 }

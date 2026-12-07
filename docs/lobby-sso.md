@@ -5,6 +5,7 @@
 ```
 大廳 session → SDK ticket('chess')（ES256 JWT，aud=chess）
   → Cloud Function lobbyLogin 以大廳 JWKS 驗章、驗 iss/aud/exp
+  → Firestore lobbyTickets/{jti} create()，已存在就拒絕（每張票證只能換一次）
   → Admin SDK 建立或取用 uid「lobby-<大廳 users.id>」→ custom token
   → 前端 signInWithCustomToken → 以 Firebase Auth 身分走原本的 Firestore 規則
 ```
@@ -13,9 +14,10 @@
 
 | 檔案 | 內容 |
 |---|---|
-| `functions/lobbyAuth.js` | 票證驗證：ES256 簽章、`iss` = `LOBBY_ORIGIN`、`aud` 含 `chess`、`exp`／`iat`（60 秒容許誤差）、`sub`；JWKS 快取 |
-| `functions/lobbyLogin.js` | 驗票後建立或取用 `lobby-<id>` 帳號並簽 custom token（claim `lobby: true`）；只有票證帶 `email_verified: true` 時才寫入 email，否則建立不含 email 的帳號；email 已被其他帳號使用時，也建立不含 email 的帳號 |
-| `firestore.rules` | `trustedEmail()`：只有 `sign_in_provider == 'password'` 或 `email_verified == true` 的 email 才拿來比對 `invitedEmail`；`invitedUid` 比對 uid |
+| `functions/lobbyAuth.js` | 票證驗證：ES256 簽章、`iss` = `LOBBY_ORIGIN`、`aud` 含 `chess`、`exp`／`iat`（60 秒容許誤差）、`sub`、`jti`（必填，`[A-Za-z0-9_-]{1,128}`）；JWKS 快取 |
+| `functions/ticketLedger.js` | `lobbyTickets/{jti}` 以 `create()` 寫入（欄位 `expiresAt`），文件已存在（gRPC `ALREADY_EXISTS`）回傳 false |
+| `functions/lobbyLogin.js` | 驗票後先消耗 `jti`，已用過就拒絕「票證已使用過」；驗章失敗的票證不佔用 `jti`。之後建立或取用 `lobby-<id>` 帳號並簽 custom token（claim `lobby: true`）；只有票證帶 `email_verified: true` 時才寫入 email，否則建立不含 email 的帳號；email 已被其他帳號使用時，也建立不含 email 的帳號 |
+| `firestore.rules` | `lobbyTickets` 客戶端一律不可讀寫；`trustedEmail()`：只有 `sign_in_provider == 'password'` 或 `email_verified == true` 的 email 才拿來比對 `invitedEmail`；`invitedUid` 比對 uid |
 | `src/services/GameService.js` | `trustedEmailOf`、`isInvitedPlayer`（與規則同邏輯）、`parseInvite`（含 `@` 視為 email，否則視為玩家代碼） |
 | `src/components/Dashboard.js` | 「我的對局」顯示「我的玩家代碼」，讓沒有 email 的大廳帳號也能被邀請 |
 | `functions/index.js` | `exports.lobbyLogin`（Functions v2 `onCall`），把驗證失敗轉成 `unauthenticated` 並帶原因 |
@@ -33,9 +35,10 @@
 
 | 範圍 | 指令 | 結果 |
 |---|---|---|
-| Functions 單元測試（驗章、aud、過期、竄改、帳號建立、email 衝突、未驗證 email 不寫入、冒用 email） | `cd functions; npm test` | 28/28 通過 |
+| Functions 單元測試（驗章、aud、過期、竄改、帳號建立、email 衝突、未驗證 email 不寫入、冒用 email、jti 缺漏／格式／重放） | `cd functions; npm test` | 35/35 通過 |
+| Firestore 規則（emulator，含 `lobbyTickets` 讀寫被拒） | `node e2e/rules_check.mjs` | 30/30 通過 |
 | 前端 Jest（含 `lobbyLogin.test.js` LOBBY-01～06、`lobbyInvite.test.js` LOBBY-09～13） | `$env:CI='true'; npx react-scripts test --watchAll=false` | 90/90 通過 |
-| 實際瀏覽器 round-trip | 見下兩節 | 通過，`pageErrors: []` |
+| 實際瀏覽器 round-trip | 見下三節；最新一輪 `python e2e/lobby_roundtrip.py` | 11/11 通過，`pageErrors: []` |
 
 ## 隔離環境實測（2026-12-06）
 
@@ -159,6 +162,69 @@
 | 大廳端 email 驗證 | game-lobby 沒有驗證 email，票證沒有 `email_verified`；本 PR 不改 game-lobby。大廳日後若驗證 email 並在票證帶 `email_verified: true`，`lobbyLogin` 會照常寫入 email，大廳帳號就能再用 email 受邀 | 是否在 game-lobby 加 email 驗證 |
 | 密碼帳號的 email 也沒驗證 | 西洋棋註冊不寄驗證信；規則信任 `password` 帳號，是因為 Firebase 同一 email 只能有一個密碼帳號，先註冊者取得。這是修正前就有的行為 | 是否要求寄驗證信後才收邀請 |
 
+## 對接大廳 ad2d1fa：票證一次性與完整 round-trip（2026-12-07）
+
+大廳 main `ad2d1fa` 新增票證來源限制、一次性 `jti`、回跳白名單。西洋棋端同步改為：`jti` 必填，`lobbyLogin` 用 Firestore `lobbyTickets/{jti}` 記錄已換過的票證，同一張票證第二次送來即拒絕。
+
+### 環境：固定版大廳 + 隔離模擬器（不是正式大廳）
+
+正式大廳 `https://game.yanchen.app` 目前發不出西洋棋票證，所以不能拿來做 round-trip：
+
+- `ad2d1fa` 的 `src/games.json` 中 `chess` 沒有 `origins` 欄位。
+- `src/validate.js` 的 `createOriginPolicy` 只讓遊戲登記的 origin 取得該遊戲的票證；`isLocalPair` 只在大廳本身也跑在 localhost 時放行 localhost。
+
+| 元件 | 版本／位置 |
+|---|---|
+| 大廳 | game-lobby `ad2d1fa`，`npx wrangler dev --port 8811 --local-upstream localhost:8811 --persist-to <暫存目錄>` |
+| Firebase | emulators，專案 `demo-chess-online`（auth 9099、firestore 8080、functions 5001），`functions/.env.local` 的 `LOBBY_ORIGIN` 指向該大廳 |
+| 西洋棋前端 | 本分支 `npm start`，`REACT_APP_LOBBY_ORIGIN` 指向該大廳 |
+| 腳本 | `CHESS_BASE_URL=<前端> LOBBY_ORIGIN=<大廳> python e2e/lobby_roundtrip.py`；阿明用桌機 1280px，小華用手機 390×844 |
+
+### 結果：11/11 通過
+
+| 項目 | 結果 |
+|---|---|
+| 桌機、手機各自從未登入大廳 → 大廳註冊 → 回西洋棋一鍵進入 | 通過，手機無水平捲動 |
+| 把已換過 token 的票證直接再送 `lobbyLogin` | 拒絕「票證已使用過」 |
+| 用玩家代碼建局 → 對方加入 → f3 e5 g4 Qh4# | 雙方同步 Checkmate，game `dSxf8H5zNzVMdo0yovyh` |
+| 桌機登出 | 大廳 session 一併清除（SDK `logout` 會登出大廳，所有遊戲同時登出） |
+| 錯票：別款遊戲的票（`aud=memory`）、竄改 `sub`、重放 | 三種都停在登入頁，顯示「大廳帳號登入失敗：…」 |
+| 錯票之後重新登入 | 成功 |
+| 手機登出 | `/api/session` 回 `user: null` |
+| `lobbyLogin` 呼叫耗時（emulator） | 24、6、5、11、12、18 ms |
+| `pageErrors` | 無 |
+
+既有行為：「我的對局」只在進頁面時讀一次 Firestore，對方建的邀請要重新整理才看得到（腳本以 reload 處理）。
+
+截圖目錄 `docs/screenshots/lobby-jti/`，原始結果 `results.json`。
+
+| 桌機（阿明） | 手機（小華） |
+|---|---|
+| ![](screenshots/lobby-jti/d-01-chess-login-not-signed-in.png) | ![](screenshots/lobby-jti/m-01-chess-login-not-signed-in.png) |
+| ![](screenshots/lobby-jti/d-02-lobby-register.png) | ![](screenshots/lobby-jti/m-02-lobby-register.png) |
+| ![](screenshots/lobby-jti/d-03-chess-login-signed-in.png) | ![](screenshots/lobby-jti/m-03-chess-login-signed-in.png) |
+| ![](screenshots/lobby-jti/d-04-dashboard-player-code.png) | ![](screenshots/lobby-jti/m-04-dashboard-player-code.png) |
+| ![](screenshots/lobby-jti/d-05-invite-by-player-code.png) | ![](screenshots/lobby-jti/m-05-dashboard-sees-invite.png) |
+| ![](screenshots/lobby-jti/d-06-waiting-for-player-code.png) | ![](screenshots/lobby-jti/m-06-joined.png) |
+| ![](screenshots/lobby-jti/d-07-checkmate.png) | ![](screenshots/lobby-jti/m-07-checkmate.png) |
+| ![](screenshots/lobby-jti/d-08-after-logout.png) | ![](screenshots/lobby-jti/m-08-after-logout.png) |
+
+| 錯票 | 畫面 |
+|---|---|
+| 別款遊戲的票 | ![](screenshots/lobby-jti/d-09-rejected-aud-memory.png) |
+| 竄改 `sub` | ![](screenshots/lobby-jti/d-10-rejected-tampered-sub.png) |
+| 重放已用過的票 | ![](screenshots/lobby-jti/d-11-rejected-replayed.png) |
+
+### 資料庫
+
+| 查詢 | 畫面 |
+|---|---|
+| Auth emulator：`lobby-*` 帳號皆無 email、以 custom token 登入 | ![](screenshots/lobby-jti/db-01-auth-lobby-users.png) |
+| Firestore `games/dSxf8H5zNzVMdo0yovyh`：`invitedUid` 是小華、`status` completed、`winner` black、每步 `playerId` 是 `lobby-*` | ![](screenshots/lobby-jti/db-02-game-document.png) |
+| Firestore `lobbyTickets`：每張換過的票證一筆，文件 ID 為 `jti`，`expiresAt` = 票證 `exp` | ![](screenshots/lobby-jti/db-03-lobby-tickets.png) |
+| 大廳 SQLite `users`（唯讀開啟） | ![](screenshots/lobby-jti/db-04-lobby-users.png) |
+| 大廳 SQLite `sessions`：登出的小華沒有 session | ![](screenshots/lobby-jti/db-05-lobby-sessions.png) |
+
 ## 正式部署缺口
 
 本 PR 不部署。上正式前要處理：
@@ -167,9 +233,10 @@
 |---|---|---|---|
 | 1 | `lobbyLogin` 是 Cloud Function（與 PR #1 的 `guess1A2B` 同樣）。`deploy.yml` 只在 push main 時 build 前端並發到 GitHub Pages，不部署 Functions；正式專案是否為 Blaze 方案、是否已部署 Functions，本次未確認 | 正式站按大廳登入會失敗 | 確認方案後手動部署 `lobbyLogin`，或在 CI 加 Functions 部署 |
 | 2 | Functions 的 `LOBBY_ORIGIN` 沒設時預設 `https://game.yanchen.app` | 大廳網址不同時，`iss` 驗證失敗 | 正式用預設值即可；換網址時在 `functions/.env.<project>` 設定 |
-| 3 | 前端目前在 GitHub Pages（`*.github.io`）。大廳 `/api/session`、`/api/ticket` 只允許受信任 origin，`login.html` 也只回跳受信任網址 | 從 github.io 讀不到大廳 session，大廳區塊無法使用 | 前端搬到 `*.yanchen.app` 子網域，或由大廳把西洋棋網址加入白名單（需改 game-lobby，本 PR 未動） |
+| 3 | 大廳 `ad2d1fa` 只發票證給 `games.json` 中該遊戲 `origins` 所列的網址，`chess` 目前沒有 `origins`；`login.html` 也只回跳登記過的網址。前端目前在 GitHub Pages（`*.github.io`） | 正式大廳不發西洋棋票證，大廳登入在正式站無法使用 | 決定西洋棋正式網址（建議 `*.yanchen.app` 子網域），再到 game-lobby 的 `games.json` 為 `chess` 加上 `origins`（需改 game-lobby，本 PR 未動） |
 | 4 | 大廳 `games.json` 的 `chess` 網址 | 從大廳首頁點西洋棋會開到舊網址 | 前端網址定案後，在 game-lobby 更新 |
 | 5 | 已在本 PR 修正：大廳 email 不再用於邀請比對 | 部署時 `firestore.rules` 與 `lobbyLogin` 要一起上；只上規則時大廳帳號仍會帶 email 但不被信任，只上 `lobbyLogin` 時舊帳號仍可靠 email 接邀請 | 同一次部署 rules 與 functions；舊帳號處理見上節「無法確認、未處理的事」 |
 | 6 | 大廳帳號（未驗證 email 或 email 被佔用）一律沒有 email | 只能用玩家代碼受邀 | 是否合併帳號、大廳是否驗證 email，見上節 |
 | 7 | 大廳 `plays` 只在大廳首頁點遊戲時寫入 | 直接開西洋棋網址的對局不會出現在大廳紀錄 | 若要紀錄，由大廳 SDK 或 `ticket` 端點寫入（需改 game-lobby） |
 | 8 | 本機 wrangler dev 不加 `--local-upstream localhost:<port>` 時，請求 host 會被改成正式網域，CORS 擋下 localhost | 只影響本機測試 | 本機測試照上表的啟動指令 |
+| 9 | `lobbyTickets` 每次登入新增一筆，程式不刪除 | 文件數隨登入次數成長 | 可在正式專案為 `lobbyTickets.expiresAt` 設 Firestore TTL policy；過期票證本來就會被 `exp` 檢查拒絕，刪掉不影響安全 |
