@@ -22,7 +22,7 @@
 
 ### Requirement: 輪流與終局
 
-對局伺服器 SHALL 由受邀者（player2）先猜，雙方輪流（`server/src/rules.js:217`）。
+對局伺服器 SHALL 由受邀者（player2）先猜，雙方輪流（`server/src/rules.js:233`）。
 
 #### Scenario: 猜中（GUESS-03）
 
@@ -36,7 +36,7 @@
 
 ### Requirement: 答案由伺服器持有
 
-系統 SHALL 由對局伺服器產生並保存答案、計算 A／B 與寫入猜測；對局進行中所有 API 與 WebSocket 回應的 `secretNumber` 都是 `null`（`server/src/rules.js:78`）。
+系統 SHALL 由對局伺服器產生並保存答案、計算 A／B 與寫入猜測；對局進行中所有 API 與 WebSocket 回應的 `secretNumber` 都是 `null`（`server/src/rules.js:84`）。
 
 #### Scenario: 答案隔離（GUESS-06）
 

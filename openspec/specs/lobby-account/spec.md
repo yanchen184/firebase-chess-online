@@ -42,7 +42,7 @@
 #### Scenario: 票證只能使用一次（LOBBY-05）
 
 - **WHEN** 同一個 `jti` 的票證第二次送到 `/api/session`
-- **THEN** 回 401「票證已使用過」；已用的 `jti` 保存到票證過期為止（`server/src/hub.js:78`）；驗章失敗的票證不記錄
+- **THEN** 回 401「票證已使用過」；已用的 `jti` 保存到票證過期為止（`server/src/hub.js:79`）；驗章失敗的票證不記錄
 
 #### Scenario: 票證缺少或帶錯 jti
 
@@ -51,7 +51,7 @@
 
 ### Requirement: 以玩家代碼邀請
 
-系統 SHALL 只以玩家代碼（大廳帳號 id）邀請對手，身分與座位由伺服器依 session 決定（`server/src/rules.js:36`、`server/src/rules.js:84`）。
+系統 SHALL 只以玩家代碼（大廳帳號 id）邀請對手，身分與座位由伺服器依 session 決定（`server/src/rules.js:42`、`server/src/rules.js:100`）。
 
 #### Scenario: 非受邀者（LOBBY-09）
 
@@ -61,7 +61,8 @@
 #### Scenario: 玩家代碼檢查（LOBBY-11）
 
 - **WHEN** 建局者填自己的玩家代碼或不合法的代碼
-- **THEN** 回 400「不能邀請自己」或「請輸入有效的對手玩家代碼」；建局者等待時看到受邀玩家代碼
+- **THEN** 回 400「不能邀請自己」或「請輸入有效的對手玩家代碼」
+- **AND** 建局者等待時看到受邀者的大廳名稱；受邀者從未登入過時顯示「對手」，畫面不出現玩家代碼（`server/src/hub.js:98`、`server/src/hub.js:218`、`server/src/rules.js:92`）
 
 #### Scenario: 受邀判定（LOBBY-12）
 

@@ -51,7 +51,7 @@
 
 ### Requirement: 對局伺服器
 
-系統 SHALL 由 Cloudflare Worker `chess`（`server/src/worker.js`）同時提供前端靜態檔、`/media/*` 影片與 `/api/*`；所有對局、聊天、session 與已用票證存在單一 SQLite Durable Object `ChessHub`（`server/src/worker.js:99`、`server/src/hub.js:76`）。
+系統 SHALL 由 Cloudflare Worker `chess`（`server/src/worker.js`）同時提供前端靜態檔、`/media/*` 影片與 `/api/*`；所有對局、聊天、session 與已用票證存在單一 SQLite Durable Object `ChessHub`（`server/src/worker.js:99`、`server/src/hub.js:78`）。
 
 #### Scenario: 路由（SERVER-01）
 
