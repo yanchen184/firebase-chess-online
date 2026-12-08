@@ -14,6 +14,17 @@
 - 1A2B：答案由伺服器產生並保管，終局前不送到瀏覽器
 - 以玩家代碼（大廳帳號 id）邀請對手
 
+## 影片
+
+播放頁：https://html.yanchen.app/chess-videos/
+
+| 影片 | 長度 | 內容 |
+|---|---|---|
+| [驗收片](https://chess.yanchen.app/media/acceptance.mp4) | 1:05 | 正式站實錄：大廳登入 → 進西洋棋 → 建局／加入 → 學者將死 → 雙方結算，左白右黑雙視角 |
+| [宣傳片](https://chess.yanchen.app/media/promo.mp4) | 0:56 | 同一段實錄剪輯，加片頭、片尾與字幕 |
+
+檔案在 `public/media/`，隨 `npm run deploy` 發佈。
+
 ## 東西放哪
 
 | 路徑 | 內容 |
