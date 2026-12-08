@@ -64,6 +64,23 @@
 - **WHEN** 提和後有人走棋
 - **THEN** 提議清除，提議者仍可投降
 
+### Requirement: 終局面板與再來一局
+
+系統 SHALL 在對局結束時顯示勝負面板，並讓雙方發起交換執子的新局。
+
+#### Scenario: 再來一局（MATCH-26）
+
+- **WHEN** 終局後任一方按「再來一局（交換執子）」
+- **THEN** 伺服器建立交換執子、白方先走、狀態為 active 的新局，寫進雙方對局列表，舊局記下 `rematchId`（`server/src/rules.js:268`、`server/src/hub.js:158`）
+- **AND** 對手頁面出現「前往再戰對局」；雙方都按也只有一局；對局未結束回 409，非玩家回 403
+- **AND** 同一局的寫入請求依序執行（`server/src/hub.js:118`）
+
+#### Scenario: 勝負面板（MATCH-27）
+
+- **WHEN** 對局結束
+- **THEN** 玩家看到「你贏了」「你輸了」或「和棋」與中文原因（將死、逼和、子力不足、50 步規則、三次重複局面、投降、協議和棋，`src/utils/outcomeText.js:1`）
+- **AND** 觀眾看到「<勝方> 獲勝」，沒有「再來一局」按鈕
+
 ### Requirement: 聊天與觀戰
 
 系統 SHALL 同步聊天，把非玩家、非受邀者列為觀眾，並在觀眾離開時移除紀錄。
@@ -186,6 +203,8 @@
 | MATCH-23 | 服務層升變 | 通過（`server/test/rules.test.js`） |
 | MATCH-24 | 不合法升變 | 通過（`server/test/rules.test.js`） |
 | MATCH-25 | 從畫面升變 | 通過 |
+| MATCH-26 | 再來一局 | 通過（另見 `server/test/api.test.js`；`e2e/lobby_match.py` 正式站實測） |
+| MATCH-27 | 勝負面板 | 通過 |
 
 讀碼得出、未寫成測試：
 

@@ -7,6 +7,8 @@
   LOBBY_ORIGIN    大廳網址（預設 http://localhost:8799）
   LOBBY_PASSWORD  測試帳號密碼（預設 lobbypass123）
   E2E_MING_EMAIL、E2E_HUA_EMAIL  兩個都有設時改用這兩個既有大廳帳號登入，不註冊
+  E2E_MING_PASSWORD、E2E_HUA_PASSWORD  各帳號自己的密碼（未設時用 LOBBY_PASSWORD）
+  E2E_MING_NAME、E2E_HUA_NAME  各帳號在大廳的暱稱（未設時用「棋士阿明」「棋士小華」）
 沒設既有帳號時，腳本會在大廳註冊兩個 e2e-*@example.test 帳號。
 """
 import base64
@@ -30,8 +32,16 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e-output")
 OUT.mkdir(parents=True, exist_ok=True)
 STAMP = str(int(time.time()))
 EXISTING = bool(os.environ.get("E2E_MING_EMAIL") and os.environ.get("E2E_HUA_EMAIL"))
-MING = {"name": "棋士阿明", "email": os.environ.get("E2E_MING_EMAIL") or f"e2e-ming-{STAMP}@example.test"}
-HUA = {"name": "棋士小華", "email": os.environ.get("E2E_HUA_EMAIL") or f"e2e-hua-{STAMP}@example.test"}
+def account(key, default_name):
+    return {
+        "name": os.environ.get(f"E2E_{key}_NAME") or default_name,
+        "email": os.environ.get(f"E2E_{key}_EMAIL") or f"e2e-{key.lower()}-{STAMP}@example.test",
+        "password": os.environ.get(f"E2E_{key}_PASSWORD") or PASSWORD,
+    }
+
+
+MING = account("MING", "棋士阿明")
+HUA = account("HUA", "棋士小華")
 results = []
 pages = {}
 
@@ -134,9 +144,13 @@ with sync_playwright() as p:
             page.locator("#tab-register").click()
             form = page.locator("#form-register")
             form.locator("input[name=name]").fill(user["name"])
+        if EXISTING:
+            # 既有帳號的 email 不進截圖，先截空白表單再填
+            shot(page, f"{prefix}-02-lobby-login")
         form.locator("input[name=email]").fill(user["email"])
-        form.locator("input[name=password]").fill(PASSWORD)
-        shot(page, f"{prefix}-02-lobby-{'login' if EXISTING else 'register'}")
+        form.locator("input[name=password]").fill(user["password"])
+        if not EXISTING:
+            shot(page, f"{prefix}-02-lobby-register")
         form.locator("button[type=submit]").click()
         page.wait_for_url(lambda url: "/login" not in url, timeout=20000)
         if BASE.startswith("https://"):
