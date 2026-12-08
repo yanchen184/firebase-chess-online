@@ -5,10 +5,11 @@ import worker from '../src/worker.js';
 const BYTES = Uint8Array.from({ length: 100 }, (_, i) => i);
 const assets = {
   fetch: async (request) => (new URL(request.url).pathname === '/media/clip.mp4'
-    ? new Response(BYTES, { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '100' } })
+    ? new Response(request.method === 'HEAD' ? null : BYTES, { headers: { 'Content-Type': 'video/mp4' } })
     : new Response('index', { status: 200, headers: { 'Content-Type': 'text/html' } })),
 };
-const get = (path, range) => new Request(`https://chess.test${path}`, { headers: range ? { Range: range } : {} });
+const get = (path, range, method = 'GET') =>
+  new Request(`https://chess.test${path}`, { method, headers: range ? { Range: range } : {} });
 
 describe('parseRange', () => {
   it.each([
@@ -47,6 +48,22 @@ describe('serveMedia', () => {
     const res = await serveMedia(get('/media/clip.mp4', 'bytes=200-'), assets);
     expect(res.status).toBe(416);
     expect(res.headers.get('Content-Range')).toBe('bytes */100');
+  });
+
+  it('HEAD 回整檔大小、不帶內容', async () => {
+    const res = await serveMedia(get('/media/clip.mp4', undefined, 'HEAD'), assets);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Length')).toBe('100');
+    expect(res.headers.get('Accept-Ranges')).toBe('bytes');
+    expect(res.body).toBeNull();
+  });
+
+  it('HEAD 帶 Range 回 206 標頭、不帶內容', async () => {
+    const res = await serveMedia(get('/media/clip.mp4', 'bytes=0-9', 'HEAD'), assets);
+    expect(res.status).toBe(206);
+    expect(res.headers.get('Content-Range')).toBe('bytes 0-9/100');
+    expect(res.headers.get('Content-Length')).toBe('10');
+    expect(res.body).toBeNull();
   });
 
   it('Worker 把 /media/ 交給 serveMedia', async () => {

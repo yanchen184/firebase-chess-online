@@ -16,22 +16,24 @@ export function parseRange(header, size) {
   return start >= size || start > end ? 'unsatisfiable' : { start, end };
 }
 
+/** 靜態資源服務對 HEAD 不回內容也不帶 Content-Length，所以一律用 GET 取檔，HEAD 只回標頭。 */
 export async function serveMedia(request, assets) {
-  const res = await assets.fetch(request);
+  const head = request.method === 'HEAD';
+  const res = await assets.fetch(head ? new Request(request, { method: 'GET' }) : request);
   if (res.status !== 200) return res;
+  const body = await res.arrayBuffer();
+  const size = body.byteLength;
   const headers = new Headers(res.headers);
   headers.set('Accept-Ranges', 'bytes');
-  const header = request.headers.get('Range');
-  if (!header) return new Response(res.body, { status: 200, headers });
-  const body = await res.arrayBuffer();
-  const range = parseRange(header, body.byteLength);
-  if (range === null) return new Response(body, { status: 200, headers });
+  const range = parseRange(request.headers.get('Range'), size);
   if (range === 'unsatisfiable') {
-    headers.set('Content-Range', `bytes */${body.byteLength}`);
+    headers.set('Content-Range', `bytes */${size}`);
     headers.delete('Content-Length');
     return new Response(null, { status: 416, headers });
   }
-  headers.set('Content-Range', `bytes ${range.start}-${range.end}/${body.byteLength}`);
-  headers.set('Content-Length', String(range.end - range.start + 1));
-  return new Response(body.slice(range.start, range.end + 1), { status: 206, headers });
+  const { start, end } = range || { start: 0, end: size - 1 };
+  headers.set('Content-Length', String(end - start + 1));
+  if (range) headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+  const payload = head ? null : (range ? body.slice(start, end + 1) : body);
+  return new Response(payload, { status: range ? 206 : 200, headers });
 }
