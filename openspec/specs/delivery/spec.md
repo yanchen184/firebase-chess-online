@@ -51,22 +51,27 @@
 
 ### Requirement: 對局伺服器
 
-系統 SHALL 由 Cloudflare Worker `chess`（`server/src/worker.js`）同時提供前端靜態檔與 `/api/*`；所有對局、聊天、session 與已用票證存在單一 SQLite Durable Object `ChessHub`（`server/src/worker.js:96`、`server/src/hub.js:76`）。
+系統 SHALL 由 Cloudflare Worker `chess`（`server/src/worker.js`）同時提供前端靜態檔、`/media/*` 影片與 `/api/*`；所有對局、聊天、session 與已用票證存在單一 SQLite Durable Object `ChessHub`（`server/src/worker.js:99`、`server/src/hub.js:76`）。
 
 #### Scenario: 路由（SERVER-01）
 
 - **WHEN** 請求路徑以 `/api/` 開頭
 - **THEN** 由 Worker 處理；其他路徑交給 `build/` 的靜態檔（`server/wrangler.toml` 的 `run_worker_first`）
 
+#### Scenario: 影片 Range（SERVER-04）
+
+- **WHEN** 請求路徑以 `/media/` 開頭並帶單一區段 `Range`（`bytes=a-b`、`a-`、`-n`）
+- **THEN** 回 206、`Content-Range` 與對應位元組；不帶 Range 回 200 整檔並帶 `Accept-Ranges: bytes`；超出檔案大小回 416；HEAD 只回標頭與正確的 `Content-Length`（`server/src/worker.js:81`、`server/src/media.js:20`）
+
 #### Scenario: 來源檢查（SERVER-02）
 
 - **WHEN** 請求帶 `Origin` 標頭且不在 `ALLOWED_ORIGINS`
-- **THEN** 回 403「來源網站不在允許清單」；不帶 `Origin` 的請求照常處理（`server/src/worker.js:52`）
+- **THEN** 回 403「來源網站不在允許清單」；不帶 `Origin` 的請求照常處理（`server/src/worker.js:53`）
 
 #### Scenario: 即時更新（SERVER-03）
 
 - **WHEN** 已登入的連線透過 WebSocket `/api/ws` 觀看一局
-- **THEN** 對局或聊天變動後收到新狀態；相關玩家收到對局列表變動；觀眾名單排除該局玩家（`server/src/worker.js:213`）
+- **THEN** 對局或聊天變動後收到新狀態；相關玩家收到對局列表變動；觀眾名單排除該局玩家（`server/src/worker.js:216`）
 
 ### Requirement: 發佈
 
