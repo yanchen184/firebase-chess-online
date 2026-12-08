@@ -27,7 +27,7 @@
 
 ### Requirement: 伺服器驗證票證
 
-系統 SHALL 只在 `POST /api/session` 驗過 `Authorization: Bearer <大廳票證>` 後才發 session（`server/src/worker.js:37`、`server/src/lobbyTicket.js:51`）。
+系統 SHALL 只在 `POST /api/session` 驗過 `Authorization: Bearer <大廳票證>` 後才發 session（`server/src/worker.js:38`、`server/src/lobbyTicket.js:51`）。
 
 #### Scenario: 合法票證（LOBBY-07）
 
