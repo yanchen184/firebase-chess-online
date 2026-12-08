@@ -1,11 +1,12 @@
 /**
- * Cloudflare Worker 入口：/api/ 交給全域唯一的 ChessHub Durable Object，其他路徑回前端靜態檔。
+ * Cloudflare Worker 入口：/api/ 交給全域唯一的 ChessHub Durable Object，/media/ 由 media.js 處理 Range，其他路徑回前端靜態檔。
  * POST /api/session 先在 Worker 驗大廳票證，再把驗證過的帳號轉給 Durable Object 建立 session。
  * 轉給 Durable Object 的是新建的請求，只帶需要的欄位，不帶用戶端的其他標頭。
  */
 import { createLobbyVerifier, TicketError } from './lobbyTicket.js';
 import { bearerToken, createHub, errorResponse } from './hub.js';
 import { GameError } from './rules.js';
+import { serveMedia } from './media.js';
 
 const ACCOUNT_HEADER = 'x-lobby-account';
 const HUB_NAME = 'main';
@@ -76,7 +77,9 @@ export async function handleApi(request, env, { verify = verifierFor(env) } = {}
 
 export default {
   fetch(request, env) {
-    if (!new URL(request.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/media/')) return serveMedia(request, env.ASSETS);
+    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     return handleApi(request, env);
   },
 };
