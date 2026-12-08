@@ -15,7 +15,7 @@ const PrivateRoute = ({ children }) => {
   
   // Show loading state while auth state is being checked
   if (loading) {
-    return <div className="flex justify-center items-center p-8">Loading...</div>;
+    return <div className="app-loading">載入中...</div>;
   }
   
   // Redirect to login if not authenticated
