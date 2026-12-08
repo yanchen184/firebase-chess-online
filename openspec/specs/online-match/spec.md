@@ -71,9 +71,9 @@
 #### Scenario: 再來一局（MATCH-26）
 
 - **WHEN** 終局後任一方按「再來一局（交換執子）」
-- **THEN** 伺服器建立交換執子、白方先走、狀態為 active 的新局，寫進雙方對局列表，舊局記下 `rematchId`（`server/src/rules.js:268`、`server/src/hub.js:158`）
+- **THEN** 伺服器建立交換執子、白方先走、狀態為 active 的新局，寫進雙方對局列表，舊局記下 `rematchId`（`server/src/rules.js:284`、`server/src/hub.js:160`）
 - **AND** 對手頁面出現「前往再戰對局」；雙方都按也只有一局；對局未結束回 409，非玩家回 403
-- **AND** 同一局的寫入請求依序執行（`server/src/hub.js:118`）
+- **AND** 同一局的寫入請求依序執行（`server/src/hub.js:120`）
 
 #### Scenario: 勝負面板（MATCH-27）
 
@@ -126,7 +126,7 @@
 
 ### Requirement: 伺服器把關
 
-系統 SHALL 由對局伺服器依存檔局面驗證棋步、加入者與輪次，並自行算出棋盤、記譜與勝負，不採用用戶端的結果（`server/src/rules.js:118`）。
+系統 SHALL 由對局伺服器依存檔局面驗證棋步、加入者與輪次，並自行算出棋盤、記譜與勝負，不採用用戶端的結果（`server/src/rules.js:134`）。
 
 #### Scenario: 不合法棋步（MATCH-13）
 
