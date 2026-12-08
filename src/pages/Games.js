@@ -8,7 +8,7 @@ import Dashboard from '../components/Dashboard';
  */
 const GamesPage = () => {
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4">
+    <div className="max-w-6xl mx-auto px-1 pt-3 pb-8 sm:px-4 sm:pt-9">
       <Dashboard />
     </div>
   );

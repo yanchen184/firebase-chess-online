@@ -6,6 +6,7 @@
   LOBBY_ORIGIN    大廳網址（預設 https://game.yanchen.app）
   E2E_MING_EMAIL/PASSWORD、E2E_HUA_EMAIL/PASSWORD  兩個既有大廳帳號（必填）
   LOCAL_BUILD     設成 build 目錄時，網頁靜態檔改由本機 build 提供，/api 與 /media 仍走 CHESS_BASE_URL
+  PIXEL_STAGES    設成 entry 時只截進入畫面並印出主要區塊的位置與尺寸（px），沒有收到邀請時由第二個帳號建一局邀請第一個帳號
 截圖會遮蓋暱稱、玩家代碼與 email 欄位。
 """
 import mimetypes
@@ -54,6 +55,17 @@ def shot(page, name):
     print("shot", name, flush=True)
 
 
+ENTRY_BOXES = {"nav": "header", "h1": "h1", "create": "a[href='#/games/new']", "code-card": "section[aria-label=我的玩家代碼]",
+               "section-h2": "main section:not([aria-label]) h2", "card": "[data-testid=game-card]",
+               "card-btn": "[data-testid=game-card] a", "badge": "[data-testid=game-card] span.rounded-full"}
+
+
+def print_boxes(page, label):
+    for name, sel in ENTRY_BOXES.items():
+        box = page.locator(sel).first.bounding_box()
+        print(label, name, box and {k: round(v) for k, v in box.items()})
+
+
 def login(page, user):
     page.goto(BASE)
     page.get_by_role("button", name="用遊戲王大廳帳號登入").click()
@@ -89,10 +101,24 @@ with sync_playwright() as p:
     for label, pg in (("desk", d), ("phone", m)):
         pg.on("pageerror", lambda e, label=label: errors.append(f"{label}: {e}"))
 
-    login(d, account("MING"))
+    ming_code = login(d, account("MING"))
     hua_code = login(m, account("HUA"))
+    if os.environ.get("PIXEL_STAGES") == "entry" and not d.get_by_role("link", name="查看並加入").count():
+        m.get_by_role("link", name="建立新對局").click()
+        m.get_by_label("對手玩家代碼").fill(ming_code)
+        m.locator(".create-button").click()
+        m.wait_for_url(CHESS_URL, timeout=20000)
+        m.goto(BASE)
+        expect(d.get_by_role("link", name="查看並加入")).to_be_visible(timeout=20000)
     shot(d, "desk-1-entry")
     shot(m, "phone-1-entry")
+    if os.environ.get("PIXEL_STAGES") == "entry":
+        print_boxes(d, "desk")
+        print_boxes(m, "phone")
+        print("code length", len(hua_code))
+        print("errors", errors)
+        browser.close()
+        sys.exit(0)
 
     d.get_by_role("link", name="建立新對局").click()
     d.get_by_label("對手玩家代碼").fill(hua_code)
