@@ -29,10 +29,13 @@ describe('邀請只認大廳玩家代碼', () => {
     await waitFor(() => expect(readGame(id)).toMatchObject({ status: 'active', blackPlayer: { uid: BOB.uid } }));
   });
 
-  test('LOBBY-11 建局者看到受邀的玩家代碼；不能邀請自己或填不合法的代碼', async () => {
+  test('LOBBY-11 建局者看到受邀者的大廳名稱、畫面不出現玩家代碼；不能邀請自己或填不合法的代碼', async () => {
+    await apiAs(BOB);
     const { id, alice } = await createInvite();
     const page = await openGamePage(ALICE, id, Game);
-    expect(page.ui.getByText(`等待 玩家代碼 ${BOB.uid} 加入，可把本頁網址傳給對方`)).toBeInTheDocument();
+    expect(page.ui.getByText(`等待 ${BOB.displayName} 加入，可把本頁網址傳給對方`)).toBeInTheDocument();
+    expect(page.ui.getByRole('heading', { name: `${ALICE.displayName} vs ${BOB.displayName}` })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(BOB.uid);
     page.unmount();
 
     await expect(alice('/api/games', { method: 'POST', body: { gameType: 'chess', opponent: ALICE.uid } })).rejects.toThrow('不能邀請自己');

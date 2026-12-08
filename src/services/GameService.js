@@ -17,7 +17,7 @@ export const parseInvite = (input) => {
 };
 
 /** 等待畫面上受邀者的稱呼。 */
-export const inviteeLabel = (game) => (game.invitedUid ? `玩家代碼 ${game.invitedUid}` : '受邀玩家');
+export const inviteeLabel = (game) => game.player2?.displayName || '對手';
 
 /** 使用者是否為這局等待中的受邀者。 */
 export const isInvitedPlayer = (game, user) => Boolean(game && user && game.invitedUid === user.uid);

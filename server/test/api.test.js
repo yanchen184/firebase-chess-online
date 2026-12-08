@@ -138,6 +138,16 @@ describe('對局', () => {
     return { alice, bob, id: created.body.game.id };
   }
 
+  it('建局時受邀者名稱用對方登入過的大廳顯示名稱，沒登入過顯示對手', async () => {
+    const ctx = setup();
+    const alice = await ctx.login('alice', '愛麗絲');
+    await ctx.login('bob', '鮑伯');
+    const known = await post(ctx.call, '/api/games', alice.token, { gameType: 'chess', opponent: 'bob' });
+    expect(known.body.game).toMatchObject({ black: '鮑伯', blackPlayer: { displayName: '鮑伯' } });
+    const unknown = await post(ctx.call, '/api/games', alice.token, { gameType: '1a2b', opponent: 'carol' });
+    expect(unknown.body.game.player2).toEqual({ uid: null, displayName: '對手' });
+  });
+
   it('兩人下到將死：列表、棋步、系統訊息與聊天都由伺服器寫入', async () => {
     const ctx = setup();
     const { alice, bob, id } = await startGame(ctx);

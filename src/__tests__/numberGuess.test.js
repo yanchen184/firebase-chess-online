@@ -98,7 +98,7 @@ test('GUESS-08 非輪到的玩家看得到停用的輸入框與等待文字，�
 test('GUESS-09 等待中：建立者看到受邀玩家代碼，受邀者可從 1A2B 頁加入', async () => {
   const { id } = await createInvite('1a2b');
   const alice = await openGamePage(ALICE, id, Game1A2B);
-  expect(alice.ui.getByText(`等待 玩家代碼 ${BOB.uid} 加入，可把本頁網址傳給對方`)).toBeInTheDocument();
+  expect(alice.ui.getByText(`等待 對手 加入，可把本頁網址傳給對方`)).toBeInTheDocument();
 
   const carol = await openGamePage(CAROL, id, Game1A2B);
   expect(carol.ui.getByText('等待受邀玩家加入')).toBeInTheDocument();

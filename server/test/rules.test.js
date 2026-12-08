@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GameError,
+  OPPONENT_NAME,
   chatMessage,
   createGame,
   draw,
@@ -47,6 +48,26 @@ describe('建局與加入', () => {
     expect(game).toMatchObject({ status: 'waiting', invitedUid: 'bob', currentTurn: 'white', whitePlayer: alice });
     expect(game.board).toHaveLength(64);
     expect(game.boardPositions).toHaveLength(1);
+  });
+
+  it('受邀者名稱用大廳顯示名稱，讀不到時顯示對手，不出現玩家代碼', () => {
+    const named = createGame({ id: 'g1', gameType: 'chess', invitedUid: 'bob-0123456789', invitedName: '鮑伯', player: alice, now: 1 });
+    expect(named).toMatchObject({ black: '鮑伯', blackPlayer: { uid: null, displayName: '鮑伯' }, player2: { uid: null, displayName: '鮑伯' } });
+    const unknown = createGame({ id: 'g2', gameType: '1a2b', invitedUid: 'bob-0123456789', player: alice, now: 1 });
+    expect(unknown.player2).toEqual({ uid: null, displayName: OPPONENT_NAME });
+    const chess = createGame({ id: 'g3', gameType: 'chess', invitedUid: 'bob-0123456789', player: alice, now: 1 });
+    expect(JSON.stringify({ ...chess, invitedUid: '' })).not.toContain('bob-0123');
+  });
+
+  it('舊資料裡用玩家代碼前綴當名稱的等待中對局，輸出時改成對手', () => {
+    const legacyName = '玩家 bob-0123';
+    const legacy = {
+      ...createGame({ id: 'g1', gameType: 'chess', invitedUid: 'bob-0123456789', player: alice, now: 1 }),
+      black: legacyName,
+      blackPlayer: { uid: null, displayName: legacyName },
+      player2: { uid: null, displayName: legacyName },
+    };
+    expect(gameView(legacy)).toMatchObject({ black: OPPONENT_NAME, blackPlayer: { displayName: OPPONENT_NAME }, player2: { displayName: OPPONENT_NAME } });
   });
 
   it('拒絕不支援的類型、無效代碼與邀請自己', () => {

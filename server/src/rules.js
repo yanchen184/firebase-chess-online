@@ -32,14 +32,20 @@ export class GameError extends Error {
 
 const seat = (player) => ({ uid: player.uid, displayName: player.displayName });
 
-/** player 是驗證過的 { uid, displayName }；invitedUid 是對手的玩家代碼（大廳帳號 id）。 */
-export function createGame({ id, gameType, invitedUid, player, now }) {
+/** 受邀者還沒加入、也讀不到大廳顯示名稱時，畫面上用的名稱。 */
+export const OPPONENT_NAME = '對手';
+
+/**
+ * player 是驗證過的 { uid, displayName }；invitedUid 是對手的玩家代碼（大廳帳號 id）；
+ * invitedName 是對手登入過時記下的大廳顯示名稱，沒有就用 OPPONENT_NAME。
+ */
+export function createGame({ id, gameType, invitedUid, invitedName, player, now }) {
   if (!GAME_TYPES.includes(gameType)) throw new GameError(400, '不支援的遊戲類型');
   const invited = typeof invitedUid === 'string' ? invitedUid.trim() : '';
   if (!PLAYER_CODE_PATTERN.test(invited)) throw new GameError(400, '請輸入有效的對手玩家代碼');
   if (invited === player.uid) throw new GameError(400, '不能邀請自己');
 
-  const opponentName = `玩家 ${invited.slice(0, 8)}`;
+  const opponentName = invitedName || OPPONENT_NAME;
   const base = {
     id,
     gameType,
@@ -75,10 +81,20 @@ export function createGame({ id, gameType, invitedUid, player, now }) {
 export const isParticipant = (game, uid) => game.player1.uid === uid || game.player2.uid === uid;
 
 /** 玩家可以看到的對局：1A2B 的答案只在終局後公開。 */
-export function gameView(game) {
+export function gameView(stored) {
+  const game = withoutCodeName(stored);
   if (game.gameType !== '1a2b' || game.status === 'completed') return game;
   const { secretNumber, ...rest } = game;
   return { ...rest, secretNumber: null };
+}
+
+/** 舊版建局把「玩家 <代碼前 8 碼>」存成受邀者名稱，等待中的對局輸出前換成 OPPONENT_NAME。 */
+function withoutCodeName(game) {
+  const codeName = `玩家 ${(game.invitedUid ?? '').slice(0, 8)}`;
+  if (game.player2?.uid !== null || game.player2.displayName !== codeName) return game;
+  const placeholder = { uid: null, displayName: OPPONENT_NAME };
+  if (game.gameType !== 'chess') return { ...game, player2: placeholder };
+  return { ...game, player2: placeholder, blackPlayer: placeholder, black: OPPONENT_NAME };
 }
 
 export function joinGame(game, player, now) {
