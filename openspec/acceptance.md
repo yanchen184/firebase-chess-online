@@ -40,9 +40,9 @@
 
 | ID | 條件 | 驗法 | 狀態 |
 |---|---|---|---|
-| ACC-D1 | PR checks 綠燈後合併，GitHub Actions 部署成功 | `gh pr checks`、`gh run view` | 未驗 |
-| ACC-D2 | 正式站用兩個既有大廳帳號從 game.yanchen.app 走完 ACC-U1 | `e2e/lobby_match.py` 指向正式站 | 未驗 |
-| ACC-D3 | 合併後 openspec 現況規格同步，strict validate 通過 | `openspec validate --specs --strict` | 未驗 |
+| ACC-D1 | PR checks 綠燈後合併，GitHub Actions 部署成功 | `gh pr checks`、`gh run view` | ✅ PR #6 checks 綠燈後合併，main run 48020147434 成功；repo 沒有 `CLOUDFLARE_API_TOKEN`，CI 部署步驟跳過，改在 `server/` 手動 `wrangler@4.171.1 deploy`（版本 992fa7ed），curl 確認正式站 CSS 含 `result-panel` |
+| ACC-D2 | 正式站用兩個既有大廳帳號從 game.yanchen.app 走完 ACC-U1 | `e2e/lobby_match.py` 指向正式站 | ✅ 正式站 15/15（2026-12-08） |
+| ACC-D3 | 合併後 openspec 現況規格同步，strict validate 通過 | `openspec validate --specs --strict` | ✅ chess-rules 補 RULE-14～18、online-match 補 MATCH-26、27；6 passed, 0 failed |
 
 ## 與 FIDE 的刻意差異
 

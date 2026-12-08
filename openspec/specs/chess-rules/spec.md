@@ -80,9 +80,38 @@
 - **WHEN** 局面紀錄含修正前格式 `{ board, enPassantTarget }`，或與局面鍵混用
 - **THEN** 舊紀錄換算成同一套局面鍵，紀錄沒有 `turn` 時，索引為偶數算白方走、奇數算黑方走；與新局面鍵一起計數，起始局面第三次出現時判三次重複
 
+### Requirement: FIDE 規則矩陣與記譜
+
+系統 SHALL 依 FIDE Laws of Chess 2023 處理終局優先順序、死局面與記譜消歧義。
+
+#### Scenario: 將死優先（RULE-14）
+
+- **WHEN** 同一步同時造成將死，且滿足 50 步或三次重複
+- **THEN** 判將死，不判和（FIDE 5.1.1、9.6）
+
+#### Scenario: 死局面（RULE-15）
+
+- **WHEN** 除王外只剩一隻馬，或只剩象且所有象都在同色格（任意數量）
+- **THEN** 判子力不足和棋（`src/utils/chess/rules/draw.js:16`）；王馬對王馬、王象對王馬不判和
+
+#### Scenario: 記譜消歧義（RULE-16）
+
+- **WHEN** 同種同色的另一隻棋子也能合法走到同一格
+- **THEN** 記譜在棋子字母後加起點：先用檔，檔相同用列，都相同用整格；吃子時起點放在 `x` 前，例如 `Ncxe4`（FIDE 附錄 C.10，`src/utils/chess/notation.js:18`）
+
+#### Scenario: 自對打不變量（RULE-17）
+
+- **WHEN** 隨機與貪吃 bot 以固定種子自對打 450 局
+- **THEN** 每步雙方各一王、走完己王不被將、底線沒有兵、記譜數等於步數；每局都依規則定義的原因結束；同種子重跑棋譜相同
+
+#### Scenario: 與 chess.js 差分（RULE-18）
+
+- **WHEN** 隨機局面逐步比對合法走法集合
+- **THEN** 與 chess.js 1.4.0 完全相同
+
 ## Evidence and limits
 
-測試檔：`src/__tests__/chessRules.test.js`。
+測試檔：`src/__tests__/chessRules.test.js`、`src/__tests__/chessRulesMatrix.test.js`（RULE-14～16，另含 perft 5 組與易位、過路兵、升變判例）、`server/test/selfplay.test.js`（RULE-17、18）。
 
 | 編號 | 條件 | 狀態 |
 |---|---|---|
@@ -99,6 +128,11 @@
 | RULE-11 | 同色格單象 | 通過 |
 | RULE-12 | 局面重複以 FIDE 定義比對 | 通過 |
 | RULE-13 | 舊版局面紀錄相容 | 通過 |
+| RULE-14 | 將死優先 | 通過 |
+| RULE-15 | 死局面 | 通過 |
+| RULE-16 | 記譜消歧義 | 通過 |
+| RULE-17 | 自對打不變量 | 通過 |
+| RULE-18 | 與 chess.js 差分 | 通過（40 局，0 差異） |
 
 讀碼得出、未實測：
 
