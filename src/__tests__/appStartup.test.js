@@ -61,7 +61,7 @@ test('APP-03 從儀表板用玩家代碼建局後進入該局，儀表板也列�
   fireEvent.click(await screen.findByRole('link', { name: '建立新對局' }));
   fireEvent.change(await screen.findByLabelText('對手玩家代碼'), { target: { value: BOB.uid } });
   fireEvent.click(screen.getByRole('button', { name: '創建遊戲' }));
-  expect(await screen.findByText(`等待 玩家代碼 ${BOB.uid} 加入，可把本頁網址傳給對方`)).toBeInTheDocument();
+  expect(await screen.findByText(`等待 對手 加入，可把本頁網址傳給對方`)).toBeInTheDocument();
   unmount();
 
   openApp(ALICE, '/games');

@@ -70,6 +70,7 @@ const sessionKey = async (token) => `session:${await sha256(token)}`;
 const gameKey = (id) => `game:${id}`;
 const messagesKey = (id) => `msgs:${id}`;
 const userKey = (uid) => `user:${uid}`;
+const nameKey = (uid) => `name:${uid}`;
 
 /**
  * notify(change) 在對局或聊天變動寫入後被呼叫並等待完成：{ gameId, uids }，uids 是要重新整理對局列表的玩家。
@@ -94,6 +95,7 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     const player = { uid: account.id, displayName: account.name };
     const expiresAt = now() + SESSION_TTL_MS;
     await storage.put(await sessionKey(token), { player, expiresAt });
+    await storage.put(nameKey(player.uid), player.displayName);
     return { token, player, expiresAt };
   }
 
@@ -212,7 +214,9 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
       if (parts.length === 1 && method === 'GET') return json(200, { games: await listGames(player) });
       if (parts.length === 1 && method === 'POST') {
         const body = await readBody(request);
-        const game = createGame({ id: newId(), gameType: body.gameType, invitedUid: body.opponent, player, now: now() });
+        const invitedUid = typeof body.opponent === 'string' ? body.opponent.trim() : '';
+        const invitedName = invitedUid ? await storage.get(nameKey(invitedUid)) : undefined;
+        const game = createGame({ id: newId(), gameType: body.gameType, invitedUid, invitedName, player, now: now() });
         await storage.put(gameKey(game.id), game);
         await addToUser(player.uid, game.id);
         await addToUser(game.invitedUid, game.id);
