@@ -204,6 +204,7 @@ const ChessBoard = ({
   // Render the board
   const renderBoard = () => {
     const rows = [];
+    const checkedColor = ['white', 'black'].find((color) => isInCheck(board, color));
     
     for (let row = 0; row < 8; row++) {
       const squares = [];
@@ -222,6 +223,7 @@ const ChessBoard = ({
         // Check if this square is the last move's from or to position
         const isLastMoveFrom = lastMove && lastMove.from === position;
         const isLastMoveTo = lastMove && lastMove.to === position;
+        const isCheckedKing = piece?.type === 'king' && piece.color === checkedColor;
         
         // Determine square color
         const isLightSquare = (row + col) % 2 === 0;
@@ -237,6 +239,7 @@ const ChessBoard = ({
               ${isValidCapture ? 'valid-capture' : ''}
               ${isLastMoveFrom ? 'last-move-from' : ''}
               ${isLastMoveTo ? 'last-move-to' : ''}
+              ${isCheckedKing ? 'in-check' : ''}
               ${game.status === 'completed' ? 'cursor-not-allowed' : ''}
             `}
             onClick={() => handleSquareClick(actualRow, actualCol)}

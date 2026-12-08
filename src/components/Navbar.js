@@ -22,28 +22,28 @@ const Navbar = () => {
   };
 
   return (
-    <header className="bg-gray-800 text-white shadow-md">
-      <div className="container mx-auto px-4 py-3 flex justify-between items-center">
+    <header className="bg-[#3b2a1e] text-white shadow-md">
+      <div className="container mx-auto px-4 min-h-[56px] flex justify-between items-center gap-3">
         <div className="flex items-center">
-          <Link to="/" className="text-xl font-bold">
-            Chess Game
+          <Link to="/" className="text-xl font-bold tracking-tight min-h-[44px] inline-flex items-center">
+            <span aria-hidden="true" className="mr-2">♞</span>西洋棋
           </Link>
-          <span className="ml-2 text-xs bg-blue-600 px-2 py-1 rounded">{version}</span>
+          <span className="ml-2 text-xs bg-[#8b5a2b] px-2 py-1 rounded">{version}</span>
         </div>
         
         <nav>
-          <ul className="flex space-x-4">
+          <ul className="flex items-center gap-2">
             {currentUser ? (
               <>
                 <li className="px-2">
-                  <span className="text-gray-300">
+                  <span className="text-[#eadfcc]">
                     {currentUser.displayName}
                   </span>
                 </li>
                 <li>
                   <button 
                     onClick={handleLogout}
-                    className="text-gray-300 hover:text-white"
+                    className="min-h-[44px] px-3 rounded-lg text-[#eadfcc] hover:text-white hover:bg-white/10"
                   >
                     登出
                   </button>
@@ -51,7 +51,7 @@ const Navbar = () => {
               </>
             ) : (
               <li>
-                <Link to="/login" className="text-gray-300 hover:text-white">
+                <Link to="/login" className="min-h-[44px] px-3 rounded-lg inline-flex items-center text-[#eadfcc] hover:text-white hover:bg-white/10">
                   登入
                 </Link>
               </li>

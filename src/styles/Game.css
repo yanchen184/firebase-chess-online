@@ -1,364 +1,513 @@
-/* Game.css */
+/* Game.css — 對局頁：棋盤在左、資訊卡在右；窄螢幕改單欄 */
+
+:root {
+  --wood-bg: #f6f1e7;
+  --wood-card: #ffffff;
+  --wood-ink: #3b2a1e;
+  --wood-ink-soft: #6b5646;
+  --wood-line: #e6dccb;
+  --wood-accent: #8b5a2b;
+  --wood-win: #2f7d4a;
+  --wood-loss: #a8402f;
+  --card-radius: 12px;
+  --card-shadow: 0 1px 2px rgba(59, 42, 30, 0.06), 0 4px 14px rgba(59, 42, 30, 0.06);
+  --tap: 44px;
+}
 
 .game-page {
-  max-width: 1200px;
+  color: var(--wood-ink);
+  max-width: 1388px;
   margin: 0 auto;
-  padding: 20px;
+  padding-left: 24px;
 }
 
+.loading,
+.error {
+  padding: 48px 16px;
+  text-align: center;
+  font-size: 1.05rem;
+  color: var(--wood-ink-soft);
+}
+
+.error {
+  color: var(--wood-loss);
+}
+
+/* ---------- 頂列 ---------- */
 .game-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 0;
-  margin-bottom: 20px;
-  position: relative;
-}
-
-.back-button {
-  background-color: #f0f0f0;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  margin-right: 20px;
-  font-size: 16px;
-  white-space: nowrap;
-}
-
-.back-button:hover {
-  background-color: #e0e0e0;
+  gap: 12px;
+  margin-bottom: 27px;
+  flex-wrap: wrap;
 }
 
 .game-header h2 {
+  flex: 1 1 auto;
   margin: 0;
-  flex: 1 1 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   min-width: 0;
   overflow-wrap: anywhere;
-  text-align: center;
 }
 
-.game-result {
-  font-weight: bold;
-  color: #d35400;
-  margin-left: 20px;
+.back-button,
+.toggle-chat-button {
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--wood-line);
+  background: var(--wood-card);
+  color: var(--wood-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, transform 100ms ease-out;
+}
+
+.back-button:hover,
+.toggle-chat-button:hover {
+  background: #fbf7f0;
+}
+
+.back-button:active,
+.toggle-chat-button:active {
+  transform: scale(0.97);
 }
 
 .toggle-chat-button {
-  background-color: #3498db;
-  color: white;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: bold;
-  display: none; /* Hidden by default, shown on mobile */
+  display: none;
 }
 
 .toggle-chat-button.active {
-  background-color: #2980b9;
+  background: var(--wood-ink);
+  border-color: var(--wood-ink);
+  color: #fff;
 }
 
-.game-container {
+/* ---------- 版面 ---------- */
+.game-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 533px);
+  gap: 29px;
+  align-items: start;
+}
+
+.board-column {
+  min-width: 0;
+}
+
+.board-column .chess-board-container {
+  margin: 0 0 0 auto;
+  max-width: min(calc(100vh - 150px), 775px);
+}
+
+@media (min-width: 901px) {
+  .board-column .rank-labels {
+    left: -42px;
+  }
+
+  .board-column .file-labels {
+    bottom: -42px;
+  }
+
+  .board-column .file-label,
+  .board-column .rank-label {
+    width: 28px;
+    height: 36px;
+    font-size: 1.75rem;
+    font-weight: 500;
+    color: var(--wood-ink);
+  }
+}
+
+.side-column {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
+  min-width: 0;
 }
 
-.game-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background-color: #f5f5f5;
-  padding: 15px;
-  border-radius: 8px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+.card {
+  background: var(--wood-card);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--wood-line);
+  padding: 16px;
 }
 
-.player-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  width: 30%;
-}
-
-.white-player {
-  text-align: left;
-}
-
-.black-player {
-  text-align: right;
-}
-
-.player-name {
-  font-weight: bold;
-  font-size: 1.1rem;
-}
-
-.you-indicator {
-  margin-left: 5px;
-  color: #2980b9;
-  font-style: italic;
-}
-
-.player-pieces {
-  font-size: 1.3rem;
-  letter-spacing: 3px;
-}
-
-.game-status {
-  width: 40%;
-  text-align: center;
-}
-
+/* ---------- 狀態卡 ---------- */
 .current-turn {
-  font-size: 1.2rem;
-  margin-bottom: 15px;
+  font-size: 1.05rem;
+  font-weight: 600;
 }
 
 .your-turn {
-  color: #2980b9;
-  font-weight: bold;
-}
-
-.game-over {
-  font-size: 1.2rem;
-  color: #c0392b;
-  font-weight: bold;
-  margin-bottom: 15px;
+  color: var(--wood-win);
+  font-weight: 700;
 }
 
 .waiting-status {
-  margin-bottom: 15px;
-  overflow-wrap: anywhere;
-}
-
-.join-button {
-  min-height: 44px;
-  padding: 10px 24px;
-  border: none;
-  border-radius: 4px;
-  background-color: #27ae60;
-  color: white;
-  font-size: 1rem;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.join-button:hover {
-  background-color: #1e8449;
-}
-
-.action-error {
-  margin: 0 0 15px;
-  padding: 8px 12px;
-  border: 1px solid #e74c3c;
-  border-radius: 4px;
-  background-color: #fdecea;
-  color: #c0392b;
-  overflow-wrap: anywhere;
+  color: var(--wood-ink-soft);
+  line-height: 1.5;
 }
 
 .game-actions {
   display: flex;
-  justify-content: center;
-  gap: 10px;
   flex-wrap: wrap;
-}
-
-.resign-button, 
-.offer-draw-button, 
-.accept-draw-button, 
-.decline-draw-button {
-  padding: 8px 12px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: bold;
-}
-
-.resign-button {
-  background-color: #e74c3c;
-  color: white;
-}
-
-.resign-button:hover {
-  background-color: #c0392b;
-}
-
-.offer-draw-button {
-  background-color: #3498db;
-  color: white;
-}
-
-.offer-draw-button:hover {
-  background-color: #2980b9;
-}
-
-.accept-draw-button {
-  background-color: #2ecc71;
-  color: white;
-}
-
-.accept-draw-button:hover {
-  background-color: #27ae60;
-}
-
-.decline-draw-button {
-  background-color: #e67e22;
-  color: white;
-}
-
-.decline-draw-button:hover {
-  background-color: #d35400;
-}
-
-.draw-offer-message {
-  font-style: italic;
-  margin-bottom: 10px;
-  color: #7f8c8d;
+  gap: 8px;
+  margin-top: 14px;
 }
 
 .draw-offer-actions {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Main content layout */
-.main-content {
-  display: flex;
-  gap: 20px;
-}
-
-.left-column {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.right-column {
-  width: 300px;
-  min-width: 300px;
-}
-
-.board-with-notation {
-  display: flex;
-  gap: 20px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
 }
 
-.chess-board-container {
-  flex: 1;
-  min-width: 300px;
+.draw-offer-message {
+  width: 100%;
+  font-weight: 600;
+  color: var(--wood-accent);
 }
 
-.move-history {
-  flex: 0 0 250px;
-  background-color: #f5f5f5;
+.join-button,
+.offer-draw-button,
+.resign-button,
+.accept-draw-button,
+.decline-draw-button,
+.result-primary,
+.result-secondary,
+.result-link {
+  min-height: var(--tap);
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: background-color 120ms ease-out, transform 100ms ease-out, opacity 120ms ease-out;
+}
+
+.join-button,
+.accept-draw-button,
+.result-primary {
+  background: var(--wood-ink);
+  color: #fff;
+  border: 1px solid var(--wood-ink);
+}
+
+.join-button:hover,
+.accept-draw-button:hover,
+.result-primary:hover {
+  background: #2a1d14;
+}
+
+.offer-draw-button,
+.decline-draw-button,
+.result-secondary,
+.result-link {
+  background: var(--wood-card);
+  color: var(--wood-ink);
+  border: 1px solid #cdbfa8;
+}
+
+.offer-draw-button:hover,
+.decline-draw-button:hover,
+.result-secondary:hover,
+.result-link:hover {
+  background: #fbf7f0;
+}
+
+.resign-button {
+  background: var(--wood-card);
+  color: var(--wood-loss);
+  border: 1px solid #e3b9ae;
+}
+
+.resign-button:hover {
+  background: #fcf1ee;
+}
+
+.offer-draw-button,
+.resign-button {
+  flex: 1 1 0;
+}
+
+.join-button:active,
+.offer-draw-button:active,
+.resign-button:active,
+.accept-draw-button:active,
+.decline-draw-button:active,
+.result-primary:active,
+.result-secondary:active,
+.result-link:active {
+  transform: scale(0.97);
+}
+
+button:disabled,
+.result-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.action-error {
+  margin-top: 12px;
+  padding: 10px 12px;
   border-radius: 8px;
-  padding: 15px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-  max-height: 600px;
-  overflow-y: auto;
+  background: #fcf1ee;
+  color: var(--wood-loss);
+  font-size: 0.9rem;
 }
 
-.move-history h3 {
-  margin-top: 0;
+/* ---------- 結果面板 ---------- */
+.result-panel {
   text-align: center;
-  border-bottom: 1px solid #ddd;
-  padding-bottom: 10px;
+  animation: result-in 260ms ease-out;
+}
+
+.result-icon {
+  display: block;
+  font-size: 2.5rem;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.result-title {
+  margin: 0;
+  font-size: 3.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.result-title {
+  color: var(--wood-ink);
+}
+
+.result-reason {
+  margin: 6px 0 20px;
+  color: var(--wood-ink-soft);
+  font-size: 1.375rem;
+}
+
+.result-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.result-actions .result-secondary,
+.result-actions .result-link {
+  min-height: 48px;
+  font-size: 1.25rem;
+}
+
+.result-actions .result-primary {
+  grid-column: 1 / -1;
+  min-height: 56px;
+  font-size: 1.375rem;
+}
+
+@keyframes result-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 玩家卡 ---------- */
+.game-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.player-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 10px;
+  font-size: 1.3rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+
+.player-info + .player-info {
+  border-top-color: var(--wood-line);
+  border-radius: 0;
+}
+
+.player-info.is-turn {
+  background: #faf5ec;
+  border-color: #e9dcc5;
+}
+
+.player-piece {
+  font-size: 1.6rem;
+  line-height: 1;
+  width: 28px;
+  text-align: center;
+}
+
+.player-info .player-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--wood-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.you-indicator {
+  margin-left: 6px;
+  color: var(--wood-ink-soft);
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.color-chip {
+  flex: none;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.chip-white {
+  background: #fff;
+  color: var(--wood-ink);
+  border: 1px solid #cdbfa8;
+}
+
+.chip-black {
+  background: var(--wood-ink);
+  color: #fff;
+}
+
+/* ---------- 著法紀錄 ---------- */
+.move-history h3 {
+  margin: 0 0 10px;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.notation-empty {
+  margin: 0;
+  color: var(--wood-ink-soft);
+  font-size: 0.9rem;
 }
 
 .notation-list {
-  display: flex;
-  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  font-variant-numeric: tabular-nums;
 }
 
-.notation-item {
-  margin-right: 10px;
-  margin-bottom: 5px;
+.notation-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 1fr;
+  gap: 8px;
+  padding: 3px 6px;
+  font-size: 1.25rem;
+}
+
+.notation-row + .notation-row {
+  border-top: 1px solid var(--wood-line);
 }
 
 .move-number {
-  color: #7f8c8d;
-  margin-right: 3px;
+  color: var(--wood-ink-soft);
 }
 
 .move-notation {
-  font-weight: bold;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-.loading {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 300px;
-  font-size: 1.5rem;
-  color: #7f8c8d;
+/* ---------- 聊天 ---------- */
+.right-column {
+  min-width: 0;
 }
 
-.error {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 300px;
-  font-size: 1.5rem;
-  color: #e74c3c;
-}
-
-/* Responsive styles */
-@media (max-width: 1100px) {
-  .main-content {
-    flex-direction: column;
-  }
-  
-  .right-column {
-    width: 100%;
-    min-width: 100%;
-  }
-}
-
+/* ---------- 窄螢幕 ---------- */
 @media (max-width: 900px) {
-  .board-with-notation {
-    flex-direction: column;
-  }
-  
-  .move-history {
-    flex: 1;
-    max-height: 300px;
-  }
-  
-  .game-info {
-    flex-direction: column;
-    gap: 15px;
-  }
-  
-  .player-info, .game-status {
-    width: 100%;
+  .game-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 
-  .game-result {
-    flex-basis: 100%;
-    margin-left: 0;
-    text-align: center;
+  .game-page {
+    padding-left: 0;
   }
-  
-  .white-player, .black-player {
-    text-align: center;
+
+  .game-header {
+    gap: 8px;
+    margin-bottom: 10px;
   }
-  
-  /* 手機版：聊天按鈕留在標題列，聊天區排在棋盤下方，不覆蓋棋盤 */
+
+  .board-column {
+    padding-left: 10px;
+  }
+
+  .board-column .chess-board-container {
+    margin: 0 auto 24px;
+    max-width: calc(100% - 38px);
+  }
+
+  .result-icon {
+    font-size: 1.75rem;
+  }
+
+  .result-reason {
+    font-size: 0.875rem;
+    margin: 4px 0 12px;
+  }
+
+  .result-actions .result-primary,
+  .result-actions .result-secondary,
+  .result-actions .result-link {
+    min-height: var(--tap);
+    font-size: 0.95rem;
+  }
+
+  .player-info {
+    min-height: var(--tap);
+    font-size: 1rem;
+  }
+
+  .player-piece {
+    display: none;
+  }
+
+  .color-chip {
+    font-size: 0.8rem;
+  }
+
+  .move-history h3 {
+    font-size: 1.05rem;
+  }
+
+  .notation-row {
+    font-size: 1rem;
+  }
+
   .toggle-chat-button {
-    display: block;
-    margin-left: 12px;
+    display: inline-flex;
+    align-items: center;
   }
 
   .right-column {
@@ -367,5 +516,38 @@ button:disabled {
 
   .right-column.show {
     display: block;
+  }
+
+  .game-header h2 {
+    font-size: 1rem;
+  }
+
+  .back-button,
+  .toggle-chat-button {
+    padding: 0 12px;
+    font-size: 0.875rem;
+  }
+
+  .result-title {
+    font-size: 1.625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-panel {
+    animation: none;
+  }
+
+  .back-button:active,
+  .toggle-chat-button:active,
+  .join-button:active,
+  .offer-draw-button:active,
+  .resign-button:active,
+  .accept-draw-button:active,
+  .decline-draw-button:active,
+  .result-primary:active,
+  .result-secondary:active,
+  .result-link:active {
+    transform: none;
   }
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { sendChatMessage } from '../services/GameService';
+import { outcomeReasonText } from '../utils/outcomeText';
 import '../styles/GameChat.css';
 
 const MAX_MESSAGE_LENGTH = 300;
@@ -14,10 +15,11 @@ const GameChat = ({ gameId, messages }) => {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
   const { currentUser } = useAuth();
-  const bottomRef = useRef(null);
+  const listRef = useRef(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages]);
 
   const handleSendMessage = async (e) => {
@@ -62,7 +64,7 @@ const GameChat = ({ gameId, messages }) => {
         const { result, reason } = message;
         return (
           <div className="system-message result-message">
-            遊戲結束: <span className="result">{result}</span> - {reason}
+            遊戲結束: <span className="result">{result}</span> - {outcomeReasonText(reason)}
           </div>
         );
       }
@@ -72,6 +74,7 @@ const GameChat = ({ gameId, messages }) => {
         'draw-accepted': '接受了和棋',
         'draw-declined': '拒絕了和棋',
         resignation: '投降了',
+        rematch: '開了再來一局（交換執子）',
       };
       if (playerActions[message.type]) {
         return (
@@ -93,7 +96,7 @@ const GameChat = ({ gameId, messages }) => {
         <h3>遊戲聊天</h3>
       </div>
       
-      <div className="messages-container">
+      <div className="messages-container" ref={listRef}>
         {messages.length === 0 ? (
           <div className="no-messages">
             還沒有訊息。開始聊天吧！
@@ -139,7 +142,6 @@ const GameChat = ({ gameId, messages }) => {
                 </div>
               );
             })}
-            <div ref={bottomRef} />
           </>
         )}
       </div>

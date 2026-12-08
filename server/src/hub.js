@@ -13,6 +13,7 @@ import {
   guessNumber,
   joinGame,
   makeMove,
+  rematch,
   resign,
 } from './rules.js';
 
@@ -112,6 +113,19 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     await storage.delete(await sessionKey(token));
   }
 
+  /** 同一局的寫入一次只跑一個：讀檔到寫回之間不會被另一個請求插隊。 */
+  const queues = new Map();
+  function serialized(gameId, task) {
+    const previous = queues.get(gameId) ?? Promise.resolve();
+    const run = previous.then(task, task);
+    const tail = run.catch(() => {});
+    queues.set(gameId, tail);
+    tail.then(() => {
+      if (queues.get(gameId) === tail) queues.delete(gameId);
+    });
+    return run;
+  }
+
   async function loadGame(id) {
     if (typeof id !== 'string' || !GAME_ID_PATTERN.test(id)) throw new GameError(404, '找不到這局');
     const game = await storage.get(gameKey(id));
@@ -140,6 +154,21 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     return json(200, { game: gameView(game) });
   }
 
+  /** 新局寫進雙方的對局列表；舊局記下 rematchId，讓對手頁面也看得到新局入口。 */
+  async function startRematch(player, game, at) {
+    const transition = rematch(game, player.uid, { id: newId(), now: at });
+    if (!transition.rematch) {
+      return json(200, { game: gameView(await loadGame(game.rematchId)) });
+    }
+    const next = transition.rematch;
+    await storage.put(gameKey(next.id), next);
+    await addToUser(next.player1.uid, next.id);
+    await addToUser(next.player2.uid, next.id);
+    await saveTransition(game, transition);
+    await notify({ gameId: next.id, uids: [next.player1.uid, next.player2.uid] });
+    return json(201, { game: gameView(next) });
+  }
+
   async function listGames(player) {
     const ids = (await storage.get(userKey(player.uid))) ?? [];
     const games = await Promise.all(ids.map((id) => storage.get(gameKey(id))));
@@ -153,6 +182,7 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     const at = now();
     if (action === 'join') return saveTransition(game, joinGame(game, player, at));
     if (action === 'resign') return saveTransition(game, resign(game, player.uid, at));
+    if (action === 'rematch') return startRematch(player, game, at);
     const body = await readBody(request);
     if (action === 'move') return saveTransition(game, makeMove(game, player.uid, body, at));
     if (action === 'draw') return saveTransition(game, draw(game, player.uid, body.action, at));
@@ -190,12 +220,14 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
         return json(201, { game: gameView(game) });
       }
 
+      if (parts.length === 3 && method === 'POST') {
+        return await serialized(parts[1], async () => handleGameAction(player, await loadGame(parts[1]), parts[2], request));
+      }
       const game = await loadGame(parts[1]);
       if (parts.length === 2 && method === 'GET') {
         const messages = (await storage.get(messagesKey(game.id))) ?? [];
         return json(200, { game: gameView(game), messages });
       }
-      if (parts.length === 3 && method === 'POST') return await handleGameAction(player, game, parts[2], request);
       return errorResponse(404, '找不到這個 API');
     } catch (error) {
       if (error instanceof GameError) return errorResponse(error.status, error.message);

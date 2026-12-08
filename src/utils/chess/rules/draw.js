@@ -8,72 +8,21 @@ import { calculatePieceMoves } from '../moves';
 import { indicesToPosition, isValidSquare, positionToIndices } from '../utils';
 
 /**
- * Checks for insufficient material to mate.
+ * 只看子力就能確定沒有任何一方能將死（FIDE 5.2.2 死局面中只靠子力判斷的部分）：
+ * 除了王之外只剩一隻馬，或只剩象且所有象都在同色格。
  * @param {Array} board - The board array
  * @returns {boolean} True if insufficient material
  */
 export const hasInsufficientMaterial = (board) => {
-  const pieces = board.filter(cell => cell.piece);
-  
-  // Count pieces by color and type
-  const pieceCounts = {
-    white: { total: 0, bishops: 0, knights: 0 },
-    black: { total: 0, bishops: 0, knights: 0 }
-  };
-  
-  // Bishop square colors (light=0, dark=1)
-  const bishopSquares = {
-    white: [],
-    black: []
-  };
-  
-  for (const cell of pieces) {
-    const { type, color } = cell.piece;
-    pieceCounts[color].total++;
-    
-    if (type === 'bishop') {
-      pieceCounts[color].bishops++;
-      
-      const [rowIndex, colIndex] = positionToIndices(cell.position);
-      bishopSquares[color].push((rowIndex + colIndex) % 2);
-    }
-    
-    if (type === 'knight') {
-      pieceCounts[color].knights++;
-    }
-  }
-  
-  // King vs King
-  if (pieceCounts.white.total === 1 && pieceCounts.black.total === 1) {
-    return true;
-  }
-  
-  // King and Bishop vs King
-  if ((pieceCounts.white.total === 2 && pieceCounts.white.bishops === 1 && pieceCounts.black.total === 1) ||
-      (pieceCounts.black.total === 2 && pieceCounts.black.bishops === 1 && pieceCounts.white.total === 1)) {
-    return true;
-  }
-  
-  // King and Knight vs King
-  if ((pieceCounts.white.total === 2 && pieceCounts.white.knights === 1 && pieceCounts.black.total === 1) ||
-      (pieceCounts.black.total === 2 && pieceCounts.black.knights === 1 && pieceCounts.white.total === 1)) {
-    return true;
-  }
-  
-  // King and Bishop vs King and Bishop (same color bishops)
-  if (pieceCounts.white.total === 2 && pieceCounts.white.bishops === 1 &&
-      pieceCounts.black.total === 2 && pieceCounts.black.bishops === 1) {
-    
-    // Check if bishops are on same color squares
-    const whiteBishopSquare = bishopSquares.white[0];
-    const blackBishopSquare = bishopSquares.black[0];
-    
-    if (whiteBishopSquare === blackBishopSquare) {
-      return true;
-    }
-  }
-  
-  return false;
+  const others = board.filter((cell) => cell.piece && cell.piece.type !== 'king');
+  if (others.length === 0) return true;
+  if (others.length === 1 && others[0].piece.type === 'knight') return true;
+  if (!others.every((cell) => cell.piece.type === 'bishop')) return false;
+  const squareColors = new Set(others.map((cell) => {
+    const [rowIndex, colIndex] = positionToIndices(cell.position);
+    return (rowIndex + colIndex) % 2;
+  }));
+  return squareColors.size === 1;
 };
 
 /**
