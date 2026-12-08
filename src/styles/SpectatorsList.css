@@ -1,10 +1,8 @@
 /* SpectatorsList.css */
 
 .spectators-list {
-  background-color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-  margin-bottom: 20px;
+  margin-top: 4px;
+  border-top: 1px solid #e6dccb;
   overflow: hidden;
 }
 
@@ -12,15 +10,16 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 15px;
-  background-color: #9b59b6;
-  color: white;
+  min-height: 44px;
+  padding: 0 10px;
+  color: #6b5646;
   cursor: pointer;
 }
 
 .spectators-header h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .toggle-icon {

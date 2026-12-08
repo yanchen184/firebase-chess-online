@@ -45,6 +45,7 @@ export const makeChessMove = async (gameId, { from, to, promotionPiece }) =>
   (await apiRequest(gamePath(gameId, 'move'), { method: 'POST', body: { from, to, promotionPiece } })).game;
 
 export const resignGame = async (gameId) => (await apiRequest(gamePath(gameId, 'resign'), { method: 'POST' })).game;
+export const requestRematch = async (gameId) => (await apiRequest(gamePath(gameId, 'rematch'), { method: 'POST' })).game;
 
 /** @param {'offer'|'accept'|'decline'} action */
 export const respondDraw = async (gameId, action) =>

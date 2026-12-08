@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import Game from '../pages/Game';
 import { boardOf, pieceAt } from '../testSupport/chessPositions';
 import { ALICE, BOB, CAROL, clickMove, openGamePage, prepareBrowser, settle, squareOf } from '../testSupport/clients';
@@ -61,9 +61,12 @@ describe('對局流程', () => {
     await play(id, white, 'g2', 'g4');
     await remoteMove(bob, id, 'd8', 'h4');
     expect(readGame(id)).toMatchObject({ status: 'completed', winner: 'black', winReason: 'Checkmate' });
-    await waitFor(() => expect(white.container.querySelector('.game-result')).toHaveTextContent(/獲勝 - Checkmate/i));
+    await waitFor(() => expect(white.container.querySelector('.result-reason')).toHaveTextContent(/^將死・黑方勝$/));
+    expect(white.ui.getByRole('heading', { name: '你輸了' })).toBeInTheDocument();
     const black = await openGamePage(BOB, id, Game);
-    expect(black.container.querySelector('.game-result')).toHaveTextContent(/獲勝 - Checkmate/i);
+    expect(black.container.querySelector('.result-reason')).toHaveTextContent(/^將死・黑方勝$/);
+    expect(black.ui.getByRole('heading', { name: '你贏了' })).toBeInTheDocument();
+    expect(black.container.querySelector('.game-result')).toBeNull();
   });
 
   test('MATCH-04 兵走到底線時選馬，棋盤上就變成馬', async () => {
@@ -87,7 +90,8 @@ describe('對局流程', () => {
     const black = await openGamePage(BOB, id, Game);
     fireEvent.click(await black.ui.findByText('接受'));
     await waitFor(() => expect(readGame(id)).toMatchObject({ status: 'completed', winner: 'draw', winReason: 'Agreement' }));
-    await waitFor(() => expect(black.container.querySelector('.game-result')).toHaveTextContent('和棋 - Agreement'));
+    await waitFor(() => expect(black.container.querySelector('.result-reason')).toHaveTextContent(/^協議和棋$/));
+    expect(black.ui.getByRole('heading', { name: '和棋' })).toBeInTheDocument();
   });
 
   test('MATCH-06 投降後由對手獲勝', async () => {
@@ -132,7 +136,7 @@ describe('對局回歸', () => {
     expect(guest.ui.queryByTestId('crash')).toBeNull();
   });
 
-  test('MATCH-10 着法記錄由伺服器寫入並顯示，將死記成 #', async () => {
+  test('MATCH-10 著法紀錄由伺服器寫入並顯示，將死記成 #', async () => {
     const { id, bob } = await startGame();
     const white = await openGamePage(ALICE, id, Game);
     await play(id, white, 'f2', 'f3');
@@ -176,8 +180,38 @@ describe('對局回歸', () => {
     const messages = black.container.querySelectorAll('.system-message');
     expect([...messages].map(({ textContent }) => textContent.trim())).toEqual([
       '小白 投降了',
-      '遊戲結束: 小黑 獲勝 - Resignation',
+      '遊戲結束: 小黑 獲勝 - 投降',
     ]);
+  });
+});
+
+describe('終局與再來一局', () => {
+  test('MATCH-26 終局按再來一局：交換執子立刻開始，對手頁出現新局入口，雙方都按也只有一局', async () => {
+    const { id, alice } = await startGame();
+    const black = await openGamePage(BOB, id, Game);
+    await alice(`/api/games/${id}/resign`, { method: 'POST' });
+    fireEvent.click(await black.ui.findByRole('button', { name: '再來一局（交換執子）' }));
+    await waitFor(() => expect(readGame(id).rematchId).toBeTruthy());
+    const next = readGame(readGame(id).rematchId);
+    expect(next).toMatchObject({ status: 'active', rematchOf: id, currentTurn: 'white' });
+    expect(next.whitePlayer.uid).toBe(BOB.uid);
+    expect(next.blackPlayer.uid).toBe(ALICE.uid);
+    black.unmount();
+
+    const white = await openGamePage(ALICE, id, Game);
+    expect(white.ui.getByRole('button', { name: '前往再戰對局' })).toBeInTheDocument();
+    const again = await alice(`/api/games/${id}/rematch`, { method: 'POST' });
+    expect(again.game.id).toBe(next.id);
+    expect(systemMessages(id).map(({ type }) => type)).toEqual(['resignation', 'game-result', 'rematch']);
+  });
+
+  test('MATCH-27 觀眾看到勝方名字而不是你贏了，且沒有再來一局按鈕', async () => {
+    const { id, alice } = await startGame();
+    await alice(`/api/games/${id}/resign`, { method: 'POST' });
+    const viewer = await openGamePage(CAROL, id, Game);
+    expect(viewer.ui.getByRole('heading', { name: '小黑 獲勝' })).toBeInTheDocument();
+    expect(viewer.ui.queryByRole('button', { name: '再來一局（交換執子）' })).toBeNull();
+    expect(within(viewer.ui.getByRole('region', { name: '對局結果' })).getByRole('button', { name: '回對局列表' })).toBeInTheDocument();
   });
 });
 

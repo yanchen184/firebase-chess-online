@@ -10,7 +10,7 @@
   flex: 1;
   padding: 1rem;
   width: 100%;
-  max-width: 1200px;
+  max-width: 1440px;
   margin: 0 auto;
 }
 
@@ -23,7 +23,7 @@
   width: 100%;
   font-size: 1.5rem;
   color: #333;
-  background-color: #f0f2f5;
+  background-color: #f6f1e7;
 }
 
 /* Responsive adjustments */

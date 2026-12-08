@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../App';
+import { apiRequest, signInWithLobby, signOut } from '../api';
 import { AuthProvider } from '../contexts/AuthContext';
 import { prepareBrowser } from '../testSupport/clients';
 import { readLobbyCalls, setLobbyState } from '../testSupport/fakeLobby';
@@ -82,4 +83,16 @@ test('LOBBY-06 登出時一併登出對局伺服器與大廳，回到登入頁',
   expect(window.localStorage.getItem('chess.sessionToken')).toBeNull();
   const me = await global.fetch('/api/me', { headers: { authorization: `Bearer ${token}` } });
   expect(me.status).toBe(401);
+});
+
+test('LOBBY-07 登出後，登出前已發出的換票與背景請求都不會再寫回 session', async () => {
+  setLobbyState({ user: MING_LOBBY });
+  const pending = signInWithLobby();
+  await signOut();
+  await expect(pending).rejects.toThrow('已登出');
+  expect(window.localStorage.getItem('chess.sessionToken')).toBeNull();
+  const before = sessionCalls().length;
+  await expect(apiRequest('/api/games')).rejects.toThrow('已登出');
+  expect(sessionCalls()).toHaveLength(before);
+  expect(window.localStorage.getItem('chess.sessionToken')).toBeNull();
 });

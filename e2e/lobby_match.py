@@ -1,4 +1,5 @@
-"""兩個大廳帳號（桌機 1440px、手機 390px）登入西洋棋、互邀、下到將死，並檢查錯票被拒、登出。
+"""兩個大廳帳號（桌機 1440px、手機 390px）登入西洋棋、互邀、下到將死、看終局面板、再來一局（交換執子）、
+回對局列表與回大廳，並檢查錯票被拒、登出。
 
 用法：python e2e/lobby_match.py <輸出目錄>
 環境變數：
@@ -205,19 +206,76 @@ with sync_playwright() as p:
         move(m, "e7", "e5"); moves_count(d, 2)
         move(d, "g2", "g4"); moves_count(m, 3)
         move(m, "d8", "h4")
-        for pg in (d, m):
-            expect(pg.locator(".game-result")).to_contain_text("Checkmate", timeout=15000)
+        expect(d.locator(".result-panel")).to_be_visible(timeout=15000)
+        expect(m.locator(".result-panel")).to_be_visible(timeout=15000)
         expect(d.locator(".move-history")).to_contain_text("Qh4#")
         shot(d, "desk-05-checkmate-1440")
         shot(m, "phone-06-checkmate-390")
         no_overflow(m)
-    check("沒輪到的一方走不動；f3 e5 g4 Qh4# 雙方同步 Checkmate，手機無水平捲動", step_play)
+    check("沒輪到的一方走不動；f3 e5 g4 Qh4# 雙方同步出現終局面板，手機無水平捲動", step_play)
+
+    def min_tap(page, selector):
+        for box in [page.locator(selector).nth(i).bounding_box() for i in range(page.locator(selector).count())]:
+            assert box and box["height"] >= 44, f"{selector} height {box}"
+
+    def step_result():
+        for pg, title, tone in ((d, "你輸了", "result-loss"), (m, "你贏了", "result-win")):
+            panel = pg.locator(".result-panel")
+            expect(panel).to_have_class(re.compile(tone))
+            expect(panel.locator(".result-title")).to_have_text(title)
+            expect(panel.locator(".result-reason")).to_have_text("將死・黑方勝")
+            expect(panel.get_by_role("button", name="再來一局（交換執子）")).to_be_enabled()
+            expect(panel.get_by_role("button", name="回對局列表")).to_be_visible()
+            assert panel.get_by_role("link", name="回遊戲王大廳").get_attribute("href").rstrip("/") == LOBBY
+            for sel in (".result-primary", ".result-secondary", ".result-link"):
+                min_tap(pg, sel)
+        expect(d.locator(".game-result")).to_have_count(0)
+        m.locator(".result-panel").scroll_into_view_if_needed()
+        shot(d, "desk-06-result-1440")
+        shot(m, "phone-07-result-390")
+    check("終局面板：輸方「你輸了」、贏方「你贏了」、原因「將死・黑方勝」，三個按鈕高度都 ≥44px", step_result)
 
     def step_reload():
         m.reload()
-        expect(m.locator(".game-result")).to_contain_text("Checkmate", timeout=20000)
+        expect(m.locator(".result-panel .result-title")).to_have_text("你贏了", timeout=20000)
         moves_count(m, 4)
-    check("手機重新整理後仍是同一局的終局", step_reload)
+    check("手機重新整理後仍是同一局的終局面板", step_reload)
+
+    def step_rematch():
+        m.get_by_role("button", name="再來一局（交換執子）").click()
+        m.wait_for_url(lambda url: CHESS_URL.search(url) and game["id"] not in url, timeout=20000)
+        game["rematchUrl"] = m.url
+        game["rematchId"] = m.url.rsplit("/", 1)[1]
+        expect(m.locator(".your-turn")).to_be_visible(timeout=15000)
+        shot(m, "phone-08-rematch-white-390")
+        go = d.get_by_role("button", name="前往再戰對局")
+        expect(go).to_be_visible(timeout=15000)
+        shot(d, "desk-07-rematch-offer-1440")
+        go.click()
+        d.wait_for_url(re.compile(re.escape(game["rematchId"]) + "$"), timeout=20000)
+        move(m, "e2", "e4")
+        moves_count(d, 1)
+        expect(d.locator(".your-turn")).to_be_visible(timeout=15000)
+        shot(d, "desk-08-rematch-black-1440")
+    check("小華按「再來一局」→ 新局小華執白先走；阿明看到「前往再戰對局」進入同一局，e4 雙方同步", step_rematch)
+
+    def step_resign():
+        d.locator(".resign-button").click()
+        expect(d.locator(".result-panel .result-title")).to_have_text("你輸了", timeout=15000)
+        expect(m.locator(".result-panel .result-title")).to_have_text("你贏了", timeout=15000)
+        expect(m.locator(".result-panel .result-reason")).to_have_text("投降・白方勝")
+    check("再戰局阿明投降：雙方面板同步，原因「投降・白方勝」", step_resign)
+
+    def step_back():
+        d.locator(".game-header").get_by_role("button", name="回對局列表").click()
+        expect(d.get_by_role("heading", name="我的對局")).to_be_visible(timeout=15000)
+        shot(d, "desk-09-back-to-list-1440")
+        m.get_by_role("link", name="回遊戲王大廳").click()
+        m.wait_for_url(lambda url: url.startswith(LOBBY), timeout=20000)
+        shot(m, "phone-09-lobby-390")
+        m.goto(BASE + "#/games")
+        expect(m.get_by_role("heading", name="我的對局")).to_be_visible(timeout=20000)
+    check("回對局列表回到「我的對局」；回遊戲王大廳連到大廳，再回西洋棋仍是登入狀態", step_back)
 
     def logout(page, prefix):
         page.get_by_role("button", name="登出").click()
@@ -226,7 +284,7 @@ with sync_playwright() as p:
         assert session.get("user") is None, session
         token = page.evaluate("localStorage.getItem('chess.sessionToken')")
         assert token is None, token
-        shot(page, f"{prefix}-07-logged-out")
+        shot(page, f"{prefix}-10-logged-out")
 
     def step_logout():
         logout(d, "desk")
@@ -238,7 +296,7 @@ with sync_playwright() as p:
     check("頁面沒有未捕捉的 JS 錯誤", step_no_errors)
     browser.close()
 
-summary = {"accounts": [MING["email"], HUA["email"]], "codes": codes, "gameId": game.get("id"), "results": results}
+summary = {"codes": codes, "gameId": game.get("id"), "rematchId": game.get("rematchId"), "results": results}
 (OUT / "results.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps(summary, ensure_ascii=False))
 print(f"{sum(r['ok'] for r in results)}/{len(results)} passed")

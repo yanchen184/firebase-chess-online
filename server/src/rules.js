@@ -138,7 +138,7 @@ export function makeMove(game, uid, { from, to, promotionPiece } = {}, now) {
   const boardPositions = [...normalizePositionHistory(game.boardPositions), positionKey(board, nextTurn, move)];
   const outcome = checkGameOutcome(board, nextTurn, move, moves, boardPositions);
   const isCheckmate = outcome?.reason === 'Checkmate';
-  const notation = toAlgebraic(move, { isCheck: move.isCheck, isCheckmate });
+  const notation = toAlgebraic(move, { isCheck: move.isCheck, isCheckmate }, game.board, game.lastMove);
 
   const next = {
     ...game,
@@ -258,4 +258,50 @@ export function chatMessage(game, player, text) {
   } else if (game.whitePlayer.uid === player.uid) playerStatus = 'white';
   else if (game.blackPlayer.uid === player.uid) playerStatus = 'black';
   return { text: body, uid: player.uid, displayName: player.displayName, playerStatus };
+}
+
+/**
+ * 再來一局：終局後任一方可發起，新局交換執子、直接開始。
+ * 舊局已有 rematchId 時回傳同一個編號，雙方同時按也只會建一局。
+ * @returns {{ game: object, rematch: object|null, events: Array }} rematch 為 null 代表沿用既有的新局
+ */
+export function rematch(game, uid, { id, now }) {
+  if (game.gameType !== 'chess') throw new GameError(400, '這不是西洋棋對局');
+  if (game.status !== 'completed') throw new GameError(409, '對局還沒結束');
+  const color = colorOf(game, uid);
+  if (!color) throw new GameError(403, '你不是這局的玩家');
+  if (game.rematchId) return { game, rematch: null, events: [] };
+
+  const self = color === 'white' ? game.whitePlayer : game.blackPlayer;
+  const opponent = color === 'white' ? game.blackPlayer : game.whitePlayer;
+  const board = initialBoardSetup();
+  const next = {
+    id,
+    gameType: 'chess',
+    invitedUid: opponent.uid,
+    player1: seat(self),
+    player2: seat(opponent),
+    status: 'active',
+    winner: null,
+    winReason: null,
+    createdAt: now,
+    updatedAt: now,
+    white: game.black,
+    black: game.white,
+    whitePlayer: seat(game.blackPlayer),
+    blackPlayer: seat(game.whitePlayer),
+    board,
+    currentTurn: 'white',
+    drawOfferBy: null,
+    moves: [],
+    notation: [],
+    boardPositions: [positionKey(board, 'white')],
+    lastMove: null,
+    rematchOf: game.id,
+  };
+  return {
+    game: { ...game, rematchId: id, updatedAt: now },
+    rematch: next,
+    events: [{ type: 'rematch', player: nameOf(game, color) }],
+  };
 }

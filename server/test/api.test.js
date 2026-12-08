@@ -168,6 +168,34 @@ describe('對局', () => {
     expect(body.game.moves).toHaveLength(0);
   });
 
+  it('再來一局：交換執子直接開局，雙方都看得到，同時按也只建一局', async () => {
+    const ctx = setup();
+    const { alice, bob, id } = await startGame(ctx);
+    const eve = await ctx.login('eve', '伊芙');
+    expect((await post(ctx.call, `/api/games/${id}/rematch`, alice.token)).status).toBe(409);
+    await post(ctx.call, `/api/games/${id}/resign`, alice.token);
+    expect((await post(ctx.call, `/api/games/${id}/rematch`, eve.token)).status).toBe(403);
+
+    const [first, second] = await Promise.all([
+      post(ctx.call, `/api/games/${id}/rematch`, bob.token),
+      post(ctx.call, `/api/games/${id}/rematch`, alice.token),
+    ]);
+    const next = first.body.game;
+    expect(second.body.game.id).toBe(next.id);
+    expect(next).toMatchObject({
+      status: 'active', currentTurn: 'white', rematchOf: id,
+      whitePlayer: { uid: 'bob' }, blackPlayer: { uid: 'alice' }, white: '鮑伯', black: '愛麗絲',
+    });
+    expect(next.moves).toEqual([]);
+    expect([...ctx.storage.data.keys()].filter((key) => key.startsWith('game:'))).toHaveLength(2);
+    for (const player of [alice, bob]) {
+      const { games } = (await ctx.call('/api/games', { token: player.token })).body;
+      expect(games.map((game) => game.id)).toEqual([next.id, id]);
+      expect(games[1].rematchId).toBe(next.id);
+    }
+    expect((await post(ctx.call, `/api/games/${next.id}/move`, bob.token, { from: 'e2', to: 'e4' })).status).toBe(200);
+  });
+
   it('1A2B：答案在終局前不出現在任何回應', async () => {
     const ctx = setup();
     const { bob, id } = await startGame(ctx, '1a2b');

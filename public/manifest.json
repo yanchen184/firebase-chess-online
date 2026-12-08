@@ -1,6 +1,6 @@
 {
-  "short_name": "Chess Game",
-  "name": "Online Chess Game",
+  "short_name": "西洋棋",
+  "name": "西洋棋線上對戰",
   "icons": [
     {
       "src": "favicon.ico",

@@ -53,13 +53,18 @@ async function send(path, { method = 'GET', body, token } = {}) {
 }
 
 let signingIn = null;
+// 每次登出加一；登出前就已發出的換票結果回來時不再寫入 token。
+let sessionEpoch = 0;
+// 使用者登出後，背景請求與即時連線不得自行用大廳票證重新登入。
+let signedOut = false;
 
-/** 用大廳票證建立對局伺服器的 session；未登入大廳時丟出錯誤。 */
-export function signInWithLobby() {
+const exchangeTicket = () => {
   signingIn = signingIn || (async () => {
+    const epoch = sessionEpoch;
     try {
       const ticket = await lobbyTicket();
       const { token, player } = await send('/api/session', { method: 'POST', token: ticket });
+      if (epoch !== sessionEpoch) throw new ApiError(401, '已登出');
       writeToken(token);
       return player;
     } finally {
@@ -67,17 +72,29 @@ export function signInWithLobby() {
     }
   })();
   return signingIn;
+};
+
+/** 用大廳票證建立對局伺服器的 session；未登入大廳時丟出錯誤。 */
+export function signInWithLobby() {
+  signedOut = false;
+  return exchangeTicket();
 }
+
+/** 背景請求需要 session 時才換票；使用者已登出就直接拒絕。 */
+const ensureSession = () => {
+  if (signedOut) return Promise.reject(new ApiError(401, '已登出'));
+  return exchangeTicket();
+};
 
 /** 已登入的 API 請求；token 失效時重新換票一次。 */
 export async function apiRequest(path, options = {}) {
-  if (!currentToken()) await signInWithLobby();
+  if (!currentToken()) await ensureSession();
   try {
     return await send(path, { ...options, token: currentToken() });
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     writeToken(null);
-    await signInWithLobby();
+    await ensureSession();
     return send(path, { ...options, token: currentToken() });
   }
 }
@@ -100,6 +117,8 @@ export async function restoreSession() {
 /** 結束對局伺服器的 session；伺服器連不上時仍清掉本機 token。 */
 export async function signOut() {
   const token = currentToken();
+  sessionEpoch += 1;
+  signedOut = true;
   writeToken(null);
   if (!token) return;
   try {
@@ -135,7 +154,7 @@ export function openRealtime({ gameId, onMessage }) {
   async function connect() {
     if (closed) return;
     try {
-      if (!currentToken()) await signInWithLobby();
+      if (!currentToken()) await ensureSession();
     } catch (error) {
       onMessage({ type: 'error', message: error.message });
       scheduleReconnect();

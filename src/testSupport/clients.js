@@ -3,6 +3,7 @@ import React from 'react';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '../contexts/AuthContext';
+import PrivateRoute from '../components/PrivateRoute';
 import { signOut } from '../api';
 import { setLobbyState } from './fakeLobby';
 import { registerLobbyAccounts } from './fakeServer';
@@ -46,6 +47,7 @@ export const switchUser = async (user) => {
   setLobbyState({ user: user && lobbyUserOf(user) });
 };
 
+/** 跟 App 一樣經過 PrivateRoute：登入還原完成後才掛上對局頁。 */
 export const openGamePage = async (user, gameId, Page) => {
   await switchUser(user);
   const rendered = render(
@@ -53,7 +55,7 @@ export const openGamePage = async (user, gameId, Page) => {
       <MemoryRouter initialEntries={[`/play/${gameId}`]}>
         <AuthProvider>
           <Routes>
-            <Route path="/play/:gameId" element={<Page />} />
+            <Route path="/play/:gameId" element={<PrivateRoute><Page /></PrivateRoute>} />
           </Routes>
         </AuthProvider>
       </MemoryRouter>
