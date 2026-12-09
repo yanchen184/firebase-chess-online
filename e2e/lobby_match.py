@@ -196,11 +196,12 @@ with sync_playwright() as p:
         d.get_by_label("對手玩家代碼").fill(codes["hua"])
         d.locator(".create-button").click()
         d.wait_for_url(CHESS_URL, timeout=20000)
-        expect(d.get_by_text(codes["hua"]).first).to_be_visible()
+        expect(d.locator(".game-header h2")).to_contain_text(HUA["name"])
+        expect(d.get_by_text(codes["hua"])).to_have_count(0)
         game["url"] = d.url
         game["id"] = d.url.rsplit("/", 1)[1]
         shot(d, "desk-04-waiting")
-    check("阿明用小華的玩家代碼建局，等待畫面顯示代碼", step_create)
+    check("阿明用小華的玩家代碼建局，等待畫面顯示小華的大廳暱稱、不顯示代碼", step_create)
 
     def step_join():
         m.goto(BASE + "#/games")
