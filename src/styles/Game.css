@@ -100,7 +100,7 @@
 
 .board-column .chess-board-container {
   margin: 0 0 0 auto;
-  max-width: min(calc(100vh - 150px), 775px);
+  max-width: min(calc(100vh - 205px), 775px);
 }
 
 @media (min-width: 901px) {
@@ -457,6 +457,21 @@ button:disabled,
   .game-header {
     gap: 8px;
     margin-bottom: 10px;
+  }
+
+  .game-page:not(.game-1a2b) .game-header {
+    flex-wrap: nowrap;
+  }
+
+  .game-page:not(.game-1a2b) .game-header h2 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .game-page:not(.game-1a2b) .back-button,
+  .game-page:not(.game-1a2b) .toggle-chat-button {
+    flex-shrink: 0;
   }
 
   .board-column {
