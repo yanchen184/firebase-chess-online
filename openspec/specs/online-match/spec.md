@@ -108,7 +108,7 @@
 #### Scenario: 手機版聊天（MATCH-21）
 
 - **WHEN** 在 iPhone 13 尺寸開啟對局
-- **THEN** 「聊天」按鈕在標題列、不與棋盤重疊；打開後聊天區排在棋盤下方
+- **THEN** 標題、「回對局列表」與「聊天」在同一列，標題過長以省略號截斷（`src/styles/Game.css:462`）；「聊天」不與棋盤重疊，打開後聊天區排在棋盤下方
 
 ### Requirement: 棋譜與錯誤顯示
 
@@ -198,7 +198,7 @@
 | MATCH-18 | 局面鍵 | 通過（`server/test/rules.test.js`） |
 | MATCH-19 | 三次重複和棋 | 通過（`server/test/rules.test.js`） |
 | MATCH-20 | 受邀者加入前 | 通過 |
-| MATCH-21 | 手機版聊天 | 本分支未重測（版面未改） |
+| MATCH-21 | 手機版聊天 | 通過（`e2e/pixel_capture.py` 正式站截圖 `docs/pixel-match/prod/phone-2-playing.png`） |
 | MATCH-22 | 舊存檔相容 | 通過（`server/test/rules.test.js`） |
 | MATCH-23 | 服務層升變 | 通過（`server/test/rules.test.js`） |
 | MATCH-24 | 不合法升變 | 通過（`server/test/rules.test.js`） |

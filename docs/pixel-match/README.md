@@ -121,4 +121,4 @@
 | 桌機 1440x900 對局中、結算 | 棋盤底列與 a–h 座標超出視窗 | `.board-column .chess-board-container` 的 `max-width` 由 `calc(100vh - 150px)` 改為 `calc(100vh - 205px)` | a–h 座標完整落在 900 高內（`after/desk-2-playing.png`、`after/desk-3-result.png`） |
 | 手機 390x844 對局中 | 「聊天」鈕單獨換到下一行 | `@media (max-width: 900px)` 的 `.game-header` 改 `flex-wrap: nowrap`，標題單行省略，按鈕 `flex-shrink: 0` | 標題、回對局列表、聊天同一行（`after/phone-2-playing.png`） |
 
-截圖量測：兩種視窗的水平溢出皆為 0，console 無錯誤。目標稿生成後再做逐塊差異表。
+截圖量測：兩種視窗的水平溢出皆為 0，console 無錯誤。部署後正式站截圖在 `prod/desk-2-playing.png`、`prod/phone-2-playing.png`、`prod/desk-3-result.png`、`prod/phone-3-result.png`。目標稿生成後再做逐塊差異表。
