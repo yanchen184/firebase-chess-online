@@ -8,6 +8,9 @@
 | `targets/` | Codex 目標稿 |
 | `after/` | 改版後截圖（本機 build，與目標稿同尺寸、同對局階段） |
 | `prod/` | 部署後正式站截圖 |
+| `current/` | 2026-12-10 重設計前正式站現況（對局中、結算，桌機與手機） |
+
+重設計盤點：`screen-inventory.md`（畫面清單）、`gap-list.md`（缺漏）、`codex-prompts.md`（目標稿 prompt）。
 
 截圖由 `e2e/pixel_capture.py` 產生，暱稱、玩家代碼、對局標題與聊天發言者一律遮蓋。
 
